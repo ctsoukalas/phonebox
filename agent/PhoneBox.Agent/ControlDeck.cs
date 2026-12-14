@@ -31,6 +31,8 @@ public sealed partial class ControlDeck : BackgroundService
     private readonly PowerConfirmations _power = new(() => Environment.TickCount64);
     // Linux: the ten-band equalizer of the Equalizer widget (a PipeWire filter chain); elsewhere it only says it is unavailable
     private readonly AudioEqualizer _equalizer = new();
+    // SteelSeries Sonar for the Sonar Mixer widget (SonarMixer.cs), read only while the opt-in and a widget are on
+    private readonly SonarMixer _sonar = new();
     private readonly SemaphoreSlim _profiles = new(1, 1);
     private readonly SemaphoreSlim _listeners = new(2, 2);
     private readonly Lock _state = new();
@@ -264,6 +266,7 @@ public sealed partial class ControlDeck : BackgroundService
             ducking = _duckPercent is not null,
             micsToUnmute = MicsToUnmute(),
             equalizer = _equalizer.State(),
+            sonar = _sonar.State(c),
             sleep,
         };
     }
@@ -456,6 +459,9 @@ public sealed partial class ControlDeck : BackgroundService
                     break;
                 case "lock": case "monitor-off":
                     ok = Shortcuts.Execute(new Shortcut { Cmd = "builtin:" + kind, Label = kind }, _log, _config.Get()) is null; break;
+                case "sonar":
+                    if (!SonarMixer.ControlAllowed(_config.Get())) return new(false, "Allow changing Sonar from the phone in the Sonar Mixer widget's settings first");
+                    return await _sonar.Act(id, op, value, muted, ct);
                 case "equalizer":
                     if (op != "off" && !EqualizerShown(_config.Get())) return new(false, "Allow the phone to control the equalizer in the Equalizer widget's settings first");
                     // band: id is the band, value its gain in tenths of a dB; on/off/reset take no value
@@ -854,6 +860,7 @@ public sealed partial class ControlDeck : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        var sonar = _sonar.RunAsync(() => SonarMixer.Shown(_config.Get()), stoppingToken);
         try
         {
             while (!stoppingToken.IsCancellationRequested)
@@ -867,7 +874,7 @@ public sealed partial class ControlDeck : BackgroundService
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
-        finally { _native.SoundStopped -= OnNativeSoundStopped; _ptt.Sweep(all: true); RestoreDucking(); lock (_state) foreach (var player in _fades.Keys.ToArray()) RestoreFade(player); await _tasks.StopAsync(); DisposeMixer(); _native.Dispose(); }
+        finally { _native.SoundStopped -= OnNativeSoundStopped; _ptt.Sweep(all: true); RestoreDucking(); lock (_state) foreach (var player in _fades.Keys.ToArray()) RestoreFade(player); await _tasks.StopAsync(); DisposeMixer(); await sonar; _sonar.Dispose(); _native.Dispose(); }
     }
     /// <summary>Fetches or generates the cached logo for the specified radio action.</summary>
     internal async Task<RadioLogo?> RadioLogoAsync(string id, CancellationToken ct)

@@ -23,6 +23,10 @@ public sealed class ControlDeckConfig
     /// </summary>
     [System.Text.Json.Serialization.JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool LinuxListening { get; set; }
+    /// <summary>Read SteelSeries Sonar (on this computer, through its local API) for the Sonar Mixer widget. Off by
+    /// default; a hand-edited null reads as off.</summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool Sonar { get; set; }
     public List<DeckAction> Actions { get; set; } = [];
     public List<DeckProfile> Profiles { get; set; } = [];
     public string? SpotifyToken { get; set; }

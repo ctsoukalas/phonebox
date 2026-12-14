@@ -1,0 +1,67 @@
+/* Sonar Mixer (widgets/sonar.js), in the manner of Sonar's own mixer: dark channel columns with a coloured icon and
+   name on top, a slim fader with a square thumb, a small mute button at the foot, and ChatMix underneath. Each column
+   carries its channel colour in --c. */
+.sonar-mixer{container-type:size;gap:6px}
+.snr-head{display:flex;align-items:center;gap:7px;flex:none;min-width:0}
+.snr-head[hidden]{display:none}
+.snr-mark{width:18px;height:18px;flex:none;color:#ff6a2b}
+.snr-title{font-weight:750;font-size:14px;letter-spacing:.02em;white-space:nowrap}
+.snr-mode{margin-left:auto;font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#94a3b8);padding:2px 8px;border:1px solid #ffffff1a;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snr-mode:empty{display:none}
+.snr-status{flex:none;font-size:11.5px;color:var(--muted,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snr-status:empty{display:none}
+
+.snr-strips{display:grid;grid-template-columns:repeat(var(--snr-n,5),minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:3px;flex:1;min-height:0}
+.snr-strip{display:flex;flex-direction:column;align-items:center;min-height:0;min-width:0;overflow:hidden;background:#2b313b;border-radius:4px}
+.snr-strip-head{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;padding:7px 4px 6px;background:#1c2027;color:var(--c);flex:none;min-width:0}
+.snr-strip-head .ico{width:17px;height:17px;flex:none}
+.snr-name{text-transform:uppercase;font-weight:800;font-size:12.5px;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snr-value{flex:none;font-size:11px;font-weight:650;color:#c7ccd6;font-variant-numeric:tabular-nums;padding-top:5px}
+.snr-fader-well{flex:1;min-height:20px;position:relative;width:100%}
+.snr-mute{flex:none;margin:0 0 7px;width:28px;height:24px;display:inline-flex;align-items:center;justify-content:center;padding:0;border-radius:4px;border:1px solid #ffffff22;background:#1f242c;color:#d8dde6;cursor:pointer;touch-action:manipulation}
+.snr-mute .ico{width:15px;height:15px}
+.snr-mute[aria-pressed=true]{color:#fff;background:#e5484d;border-color:#e5484d}
+.snr-mute:disabled{opacity:.45;cursor:default}
+.snr-strip.is-muted input.snr-fader{opacity:.4}
+.snr-strip.is-muted .snr-value{color:#e5484d}
+
+/* the fader: a slim dark track with the level below the thumb in the channel's colour, and a white square thumb with
+   a line across it, like Sonar's */
+input.snr-fader,[dir="rtl"] input.snr-fader{-webkit-appearance:none;appearance:none;writing-mode:vertical-lr;direction:rtl;background:transparent;position:absolute;top:6px;bottom:6px;left:50%;width:30px;height:auto;min-height:0;margin:0 0 0 -15px;touch-action:none;cursor:pointer}
+input.snr-fader::-webkit-slider-runnable-track{width:6px;border-radius:3px;background:linear-gradient(to top,var(--c) 0 var(--p,0%),#191d24 var(--p,0%) 100%)}
+input.snr-fader::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:16px;margin-left:-9px;border-radius:3px;background:linear-gradient(to bottom,transparent 6.5px,var(--c) 6.5px 9.5px,transparent 9.5px),#f4f6fa;box-shadow:0 1px 4px #0008}
+input.snr-fader::-moz-range-track{width:6px;border-radius:3px;background:#191d24}
+input.snr-fader::-moz-range-progress{width:6px;border-radius:3px;background:var(--c)}
+input.snr-fader::-moz-range-thumb{width:24px;height:16px;border:0;border-radius:3px;background:#f4f6fa}
+input.snr-fader:disabled{cursor:default}
+
+/* ChatMix: game on the left, chat on the right, centre mark in the middle */
+.snr-chatmix{flex:none;background:#2b313b;border-radius:4px;padding:5px 10px 7px}
+.snr-chatmix[hidden]{display:none}
+.snr-chat-label{text-align:center;font-size:10px;font-weight:800;letter-spacing:.12em;color:#c7ccd6;margin-bottom:2px}
+.snr-chat-row{display:flex;align-items:center;gap:10px}
+.snr-chat-end{display:inline-flex;flex:none}
+.snr-chat-end .ico{width:18px;height:18px}
+input.snr-range{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:22px;margin:0;background:transparent;touch-action:none;cursor:pointer}
+input.snr-range::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,transparent calc(50% - 1px),#ffffff40 calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px)),linear-gradient(to right,#1ed4a0,#191d24 35% 65%,#2ea8f0)}
+input.snr-range::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:16px;margin-top:-6px;border-radius:3px;background:linear-gradient(to right,transparent 9.5px,#5b6cff 9.5px 12.5px,transparent 12.5px),#f4f6fa;box-shadow:0 1px 4px #0008}
+input.snr-range::-moz-range-track{height:4px;border-radius:2px;background:#191d24}
+input.snr-range::-moz-range-thumb{width:22px;height:16px;border:0;border-radius:3px;background:#f4f6fa}
+
+.snr-offline .snr-strips{display:none}
+.snr-offline .snr-status{display:block;white-space:normal;margin:auto;text-align:center;font-size:12.5px}
+
+/* short widgets: the value goes first, then the ChatMix label, then the header shrinks */
+@container (max-height:200px){.snr-value{display:none}.snr-chat-label{display:none}.snr-chatmix{padding:3px 8px}}
+@container (max-height:150px){.snr-strip-head{padding:4px 2px}.snr-strip-head .ico{display:none}.snr-name{font-size:10.5px}.snr-mute{margin-bottom:4px;height:20px;width:24px}.snr-head{display:none}}
+/* narrow columns: icon over name, then the icon alone */
+@container (max-width:420px){.snr-strip-head{flex-direction:column;gap:2px}.snr-name{font-size:10.5px}}
+@container (max-width:260px){.snr-name{display:none}}
+
+body[data-theme="white"] .snr-strip,body[data-theme="white"] .snr-chatmix{background:#eef0f4}
+body[data-theme="white"] .snr-strip-head{background:#e1e4ea}
+body[data-theme="white"] .snr-value,body[data-theme="white"] .snr-chat-label{color:#3b4250}
+body[data-theme="white"] .snr-mute{background:#fff;color:#1f242c;border-color:#0002}
+body[data-theme="white"] input.snr-fader::-webkit-slider-runnable-track{background:linear-gradient(to top,var(--c) 0 var(--p,0%),#cfd4dc var(--p,0%) 100%)}
+body[data-theme="white"] input.snr-fader::-webkit-slider-thumb,body[data-theme="white"] input.snr-range::-webkit-slider-thumb{box-shadow:0 0 0 1px #0003,0 1px 3px #0004}
+body[data-theme="white"] input.snr-range::-webkit-slider-runnable-track{background:linear-gradient(to right,transparent calc(50% - 1px),#0003 calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px)),linear-gradient(to right,#1ed4a0,#cfd4dc 35% 65%,#2ea8f0)}

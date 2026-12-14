@@ -599,6 +599,21 @@
   const equalizerState = () => (window.__demoOs || 'windows') === 'linux'
     ? { available: true, enabled: eq.enabled, error: null, freqs: eq.freqs, gains: eq.gains, limit: 12 }
     : { available: false, enabled: false, error: 'The equalizer is available on Linux only', freqs: eq.freqs, gains: eq.gains, limit: 12 };
+  // SonarMixer: SteelSeries Sonar on the computer. Made-up mixer in Classic mode with Aux turned off in Sonar, so the
+  // widget's hiding shows; __demoSonar = 'stream' shows Streamer mode, 'offline' a Sonar that is not running. The demo
+  // treats the opt-in as on unless the settings turn it off, so the widget has data as soon as it is added.
+  const sonarCh = (on = {}) => ['master', 'game', 'chat', 'media', 'aux', 'mic'].map((id, i) => ({ id, volume: [80, 100, 72, 30, 100, 65][i], muted: false, on: on[id] !== false }));
+  const sonar = { mode: 'classic', channels: sonarCh({ aux: false }), streaming: sonarCh({ game: false, aux: false }), monitoring: sonarCh({ aux: false }), chatMix: 0 };
+  const sonarShown = (c) => c.controls?.sonar !== false && shownWidgets(c).some((w) => w.type === 'sonar-mixer');
+  const sonarControl = (c) => c.controls?.sonar !== false && shownWidgets(c).some((w) => w.type === 'sonar-mixer' && w.options?.control === true);
+  const sonarState = (c) => {
+    if (c.controls?.sonar === false) return { status: 'off', channels: [], streaming: [], monitoring: [] };
+    if (!sonarShown(c)) return { status: 'idle', channels: [], streaming: [], monitoring: [] };
+    if (window.__demoSonar === 'offline') return { status: 'offline', error: 'SteelSeries GG is not running', channels: [], streaming: [], monitoring: [] };
+    const mode = window.__demoSonar === 'stream' ? 'stream' : sonar.mode;
+    return { status: 'ok', error: null, mode, channels: mode === 'classic' ? sonar.channels : [], streaming: mode === 'stream' ? sonar.streaming : [],
+      monitoring: mode === 'stream' ? sonar.monitoring : [], chatMix: sonar.chatMix, chatMixState: 'enabled' }; // ChatMix works in both modes (checked on Sonar)
+  };
   async function deckState() {
     const c = await config(), controls = c.controls || {};
     // the output device follows the computer's volume, and the first player is the one in /api/state
@@ -618,7 +633,7 @@
       shortcuts: (c.shortcuts || []).map((x) => ({ id: x.id, name: x.label, kind: { 'builtin:keys': 'keys', 'builtin:text': 'text', 'builtin:macro': 'macro' }[x.cmd] || (String(x.cmd).startsWith('builtin:') ? 'shortcut' : 'app'), state: null, available: true })),
       profiles: (controls.profiles || []).map((x) => ({ id: x.id, name: x.label, kind: 'profile', state: null, available: true })),
       micsToUnmute: portable ? 0 : deck.audio.devices.filter((d) => d.direction === 'input' && deckReopen.has(d.id)).length,
-      equalizer: equalizerState() };
+      equalizer: equalizerState(), sonar: sonarState(c) };
   }
   const deckLeases = new Map();
   // ControlDeck._micsToReopen (#645): the microphones panic or "Mics off" closed while they were open; a held
@@ -751,6 +766,18 @@
       if (op === 'on') eq.enabled = true; else if (op === 'off') eq.enabled = false; else if (op === 'reset') eq.gains.fill(0);
       else if (op === 'band' && +id >= 0 && +id < eq.gains.length && value != null && Math.abs(value) <= 120) eq.gains[+id] = halfEven(value / 5) * 0.5;
       else return { ok: false, error: 'Unknown equalizer action' };
+    }
+    else if (kind === 'sonar') {
+      // like SonarMixer.Route: "{mix}/{channel}" in the mode Sonar is in, volume 0-100, ChatMix -100-100
+      if (!sonarControl(c)) return { ok: false, error: "Allow changing Sonar from the phone in the Sonar Mixer widget's settings first" };
+      const st = sonarState(c); if (st.status !== 'ok') return { ok: false, error: 'Sonar is offline' };
+      if (op === 'chatmix') { if (st.chatMix == null || value == null || Math.abs(value) > 100) return { ok: false, error: 'This Sonar control is unavailable' }; sonar.chatMix = value; return { ok: true }; }
+      const [mix, ch] = (id || '').split('/');
+      const list = mix === 'classic' && st.mode === 'classic' ? sonar.channels : (mix === 'streaming' || mix === 'monitoring') && st.mode === 'stream' ? sonar[mix] : null;
+      const row = list?.find((x) => x.id === ch); if (!row) return { ok: false, error: 'This Sonar control is unavailable' };
+      if (op === 'volume' && value != null && value >= 0 && value <= 100) row.volume = value;
+      else if (op === 'mute' && q.has('muted')) row.muted = q.get('muted') === 'true';
+      else return { ok: false, error: 'This Sonar control is unavailable' };
     }
     else if (kind === 'power-arm' || kind === 'power') return { ok: false, error: 'Power controls are disabled in desktop settings' };
     else if (!['desktop', 'lock', 'monitor-off'].includes(kind)) return { ok: false, error: 'Unknown control' };
