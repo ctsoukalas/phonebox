@@ -58,7 +58,7 @@ output port. Missing integrations display their setup state. See the [setup and 
 
 ## Pages & templates
 
-Every page is a 12 × 6 grid. Start a page from one of the 33 templates (or from scratch) and change anything.
+Every page is a 12 × 6 grid. Start a page from one of the 34 templates (or from scratch) and change anything.
 
 | | |
 |---|---|
@@ -110,7 +110,7 @@ The default **Bytes per second** shows the same rate as 22 KB/s. The minimum net
 |---|---|
 | **Time** | Clock (with status line and weather) · Analog clock (any time zone) · **Word clock** · World clocks · Calendar · **Next up** · Time progress (day / week / month / year) · Countdown · **Prayer times** (offline daily Islamic prayer times with live countdown) · Pomodoro · **Focus history** · Quick timer · Stopwatch · **Next alarm** (the phone's next alarm, the one in the status bar, with a countdown; tap to open it in the app that set it; phone app only) |
 | **Weather & sky** | Weather · Forecast (hourly / 7 days) · Sun & moon (daylight left, UV, moon phase) · **Moon** · Air quality (European AQI, PM2.5, PM10, O₃, NO₂) |
-| **Computer** | **Rules** (which hold, pause) · **Battery care** · On air (microphone / camera / OBS) · OBS Studio (live, recording, scenes) · **Dictation** (speak on the phone, typed on the PC; the app asks for the microphone on first use. With **Show a text field and keys**, type with the phone's keyboard too, with Enter, Backspace, Esc, Tab, the arrows and Ctrl / Alt / Shift for the next key) · **App console** (Windows: keys and a dial for the app in front, set per app in Settings › General; use the focused app's process name from Task Manager's Details tab; packaged Store apps can all show up as `ApplicationFrameHost` and terminal tabs as `WindowsTerminal`, so a profile for those names covers all of them) · **Steam library** (installed games with covers, most recently played first; starting a game only when the widget allows it) · **Computer time** (Windows: time per app today and over the last 7 days, off until you [turn it on](#computer-time)) · Device batteries (headphones, mice, keyboards) · Docker / Podman (containers, start / stop) · Metric tile · Gauge · Chart · GPU details · Memory & disks · Top processes · Processes · Now playing · Radio · Volume · **Spectrum bars** (Windows, and Linux with Show sound levels on Linux (PipeWire): a live spectrum of what the PC is playing, like the classic LED bar visualizers) · Shortcut grid · Big button (optionally filled with the shortcut's uploaded picture) · **Command** (PowerShell / bash / zsh output, refreshed every N seconds) · **Trackpad** (control PC cursor, tap to click, hold to drag, scroll) |
+| **Computer** | **Rules** (which hold, pause) · **Battery care** · On air (microphone / camera / OBS) · OBS Studio (live, recording, scenes) · **Dictation** (speak on the phone, typed on the PC; the app asks for the microphone on first use. With **Show a text field and keys**, type with the phone's keyboard too, with Enter, Backspace, Esc, Tab, the arrows and Ctrl / Alt / Shift for the next key) · **App console** (Windows: keys and a dial for the app in front, set per app in Settings › General; use the focused app's process name from Task Manager's Details tab; packaged Store apps can all show up as `ApplicationFrameHost` and terminal tabs as `WindowsTerminal`, so a profile for those names covers all of them. Every combo is held for 40 ms, which a game polling the keyboard needs to see it; if a game still ignores the keys, turn on **Game mode: send hardware scan codes** there. A game running as administrator blocks input from a normal program (Windows UIPI), so PhoneBox has to run as administrator too for its keys to reach it) · **Steam library** (installed games with covers, most recently played first; starting a game only when the widget allows it) · **Computer time** (Windows: time per app today and over the last 7 days, off until you [turn it on](#computer-time)) · Device batteries (headphones, mice, keyboards) · Docker / Podman (containers, start / stop) · Metric tile · Gauge · Chart · GPU details · Memory & disks · Top processes · Processes · Now playing · Radio · Volume · **Spectrum bars** (Windows, and Linux with Show sound levels on Linux (PipeWire): a live spectrum of what the PC is playing, like the classic LED bar visualizers) · Shortcut grid · Big button (optionally filled with the shortcut's uploaded picture) · **Command** (PowerShell / bash / zsh output, refreshed every N seconds) · **Trackpad** (control PC cursor, tap to click, hold to drag, scroll) |
 | **AI & code** | AI quotas · Quota ring · AI sessions (Claude Code, Codex, Cursor, OpenCode, Antigravity, Pi, Gentle Shell, zcode, MiniMax Code, Command Code, Hermes, Cline; side by side, or with its **Layout** option set to List, one per row with room for the whole title) · GitHub · **GitHub stars** (the star counts of public repositories you list, with the change since yesterday and over a week; see [below](#github-stars)) · **Gitea** (the pull requests of your own Gitea server: the ones waiting for your review, your own with their CI state, and the unread notifications; read-only; see [below](#gitea) and [GITEA.md](GITEA.md)) · **llama-swap** (a local LLM router's live state: loaded models, the requests in flight, today's tokens) |
 | **Personal** | **Agenda** (Google / Outlook / iCloud calendars) · Note (edit it from the phone) · Checklist (resets daily; ✎ in its header adds, renames and removes items from the phone, for every phone) · Counter · Breathe · Quote · Title · Phone battery · **Apps (this device)** (the apps installed on the phone or tablet that runs the panel, with search, or only the ones named in **Apps to show**; tap one to open it; phone app only) · **Computers** (switch between paired computers) · **Photo frame** (a slideshow from a photo folder on the PC or an Immich album) |
 | **Web & data** | **Custom HTML** (your own widget, sandboxed, or a web page by its address on Android 7 or later) · **Home Assistant** (entities with their own name and icon, tap to switch) · **Home Assistant dashboard** (a dashboard as it is, see [HOME-ASSISTANT.md](HOME-ASSISTANT.md)) · **Pushed value** · **Notifications** (both fed by [webhooks](#webhooks)) · **MQTT** (the connection's state, the values of your subscriptions and, if you allow it, buttons, toggles and sliders for your actions; see [MQTT.md](MQTT.md#the-widget)) · **Bambu Lab printer** (the print's progress, the time left and when it will be done, the layer, the temperatures and the printer's camera of your Bambu Lab printers; see [below](#bambu-lab-printers) and [BAMBU.md](BAMBU.md)) · **Klipper printer** (Klipper printers with Moonraker, such as the Snapmaker U1: the progress, the time left and when it will be done, the layer, each tool head's filament and the temperatures; see [below](#klipper-printers) and [KLIPPER.md](KLIPPER.md)) · **OctoPrint printer** (printers run by OctoPrint, such as OctoPi: the progress, the time left and when it will be done, the file and the temperatures; see [below](#octoprint-printers) and [OCTOPRINT.md](OCTOPRINT.md)) · **Website status** (whether your websites are up, from a plain HTTP check the computer makes; it can hide itself while every site is up; see [below](#website-status) and [WEBSITES.md](WEBSITES.md)) · **Jellyfin** (what is playing on your Jellyfin server, what you can continue watching and what was added last, with posters; see [below](#jellyfin) and [JELLYFIN.md](JELLYFIN.md)) · **Mail** (unread counts of your IMAP accounts, counts only; see [below](#mail) and [MAIL.md](MAIL.md)) · **Task board** (your Trello cards by due date, read-only; see [below](#task-board-trello) and [TRELLO.md](TRELLO.md)) · **News feeds** (RSS and Atom feeds with categories, OPML/bulk import, and category filtering; with its "Open articles on the PC" option, a tap opens the article on the PC) · Hacker News · Exchange rates (ECB, with optional CBR rates for RUB, BCRA rates for ARS and Colombian TRM rates for COP) · Crypto prices · Image / webcam · **Camera** (a live picture from an IP camera over RTSP, pulled by ffmpeg on the PC) |
@@ -374,7 +374,8 @@ Redirect or discard the command's output if you do not want account details reco
 **Native Antigravity quotas** use a running app/hub's advertised HTTP port and CSRF token, the HTTPS port of newer IDE
 servers (2.32 picks it at start-up, so the agent tries the loopback ports that server process listens on and accepts
 its self-signed certificate only for loopback addresses), or a signed-in `agy` CLI (1.1.11 or later). The CLI fallback
-runs `agy -p /usage --output-format json`, without a model prompt, and also finds `agy` when its folder is not on
+runs `agy usage --json` (agy 1.5.22 or later) or `agy -p /usage --output-format json` (older versions), without a
+model prompt, and also finds `agy` when its folder is not on
 PATH: in `%USERPROFILE%\.gemini\bin`, where the current Windows installer and its self-update put it, in
 `%LOCALAPPDATA%\agy\bin` from older Windows installers, and in `~/.gemini/bin` on macOS and Linux. To sign in, run
 `agy` in a terminal, by its full path when its folder is not on PATH (for example `%USERPROFILE%\.gemini\bin\agy.exe`
@@ -576,6 +577,14 @@ Select an area heading to collapse or expand its rows. The browser remembers whi
 matches inside those areas, and opening a setting by its link expands its area. Save still applies changes across every
 section.
 
+- **Setup guide**: on a computer with no phone connected yet and the shipped pages, a **Set up PhoneBox** card sits above
+  the page tabs: connect the phone (the USB state live, or **Turn on Wi-Fi pairing**, which asks first, then switches
+  Wi-Fi on, saves, restarts the agent and opens the pairing codes), pick a **look** and your city, then **Save and open
+  on phone**. A look is a short list of the templates below: it switches on its pages, adds the ones you do not have yet
+  (once, never a second copy) and switches the others off. Nothing is deleted, so another look or **Keep the standard
+  pages** brings the old ones back with their edits; looks are offered only while the pages are the shipped ones or the
+  last look's. **Skip** hides the card for this browser tab, **Don't show again** for good, and **Setup guide** under
+  **Layout** in the index opens it again.
 - **Pages**: add pages from templates, reorder, show/hide, export and import them as files, choose how long each page
   may stay before the panel goes home; arrange widgets on a phone-sized canvas (drag to move, drag
   the corner to resize) and set their options. The widget list is grouped by category and searched by words in any
@@ -585,6 +594,10 @@ section.
   spot, or drag it onto the canvas to place it on the cell you drop it on (it moves in at an edge, shrinks toward its
   minimum size when it has to, and is refused on a taken cell). `/` jumps to the search; the arrow keys move over the list.
   Drop a widget onto another of the same size to swap their positions.
+  The canvas comes first: above it a single row holds the page's icon, name, **Shown** and **Home page**, and **Page settings**
+  opens the rest (move the page, **Replace with template**, duplicate, export, **Clear**, delete, **Back home after**, the
+  photo background and the page appearance). Below the canvas the inspector and the widget list sit side by side, the list
+  staying in view next to a long inspector. The page tabs scroll in their own box when there are many.
   **Landscape** and **Upright** switch the canvas between the two ways the phone can be held. Upright, a page is
   packed automatically from its landscape layout, as the panel does it; move or resize a widget there and the page
   gets an upright layout of its own (6 × 12), which a phone or tablet held upright uses as it is. In a custom
@@ -593,7 +606,7 @@ section.
   widget on that screen. Use the list below the canvas to put it back. **Remove**
   deletes the widget from both layouts. A widget placed on both shares its options, appearance,
   and shortcut references. **Back to automatic** replaces a custom upright arrangement.
-  **Clear** and **Replace with template** apply to both layouts.
+  **Clear** and **Replace with template** (under **Page settings**) apply to both layouts.
   Leaving the last widget off the custom upright layout returns the page to automatic packing. When creating a custom layout,
   widgets that do not fit are listed below the canvas and remain available to place by hand.
   **General → Display → Orientation** controls whether the phone stays in landscape or portrait, or switches layouts as
@@ -1172,6 +1185,7 @@ To show whether a GitHub Copilot CLI session is working or waiting for you (also
 | the CPU stays above a percentage for 15 s | |
 | the CPU temperature stays at or above a limit (85 °C by default) for 15 s, read from the hardware sensors; no reading, no trigger | |
 | the phone's battery temperature is at or above a limit (40 °C by default), from the battery report the Android app sends every 30 s; a report older than 3 minutes no longer counts. The iOS app sends no battery report, so this never fires for an iOS panel | |
+| the phone's battery level is at or below a limit (20 % by default) while the phone is not charging (it ends as soon as charging starts, so to act while the phone charges use Battery care), or at or above a limit (80 % by default), charging or not: from the same battery report, so a report older than 3 minutes no longer counts and an iOS panel never triggers them | |
 | you have been away from the keyboard for N minutes | |
 | it is between two times (`22:00-07:00`) | |
 | a pushed value is on, or above / at least / below / at most / equal to a value (a webhook from Home Assistant, a doorbell…) | run a shortcut |
@@ -1185,6 +1199,12 @@ Every rule can also be limited to **some days** and **some hours**, act only whe
 **hold** for N seconds after its condition ends (it stays active, so a page or a pushed value stays too; without a hold a
 rule ends 4 s after its condition), **rest** for a while before acting again, and has a **priority** and its own
 **countdown** for page switches.
+
+**A sentence under each rule.** Under every rule, **Settings › Rules** writes in plain words what it does, from its own
+settings and in the language of the page, and keeps it up to date while you edit: *When the CPU load is 90% or higher
+for 30 s, show the notification “CPU busy”. It stays active for 20 s after the condition ends. Only on Mon, Tue.* It
+reads out groups, **not**, the wait, the hold, the days and hours, the rest time and the undo of a **while active** rule,
+and the CPU's own 15 s wait. It is only a description: nothing in it is saved or sent anywhere.
 
 **More than one condition.** **+ Condition** next to a rule's condition turns it into a group: **all of these are
 true** (and) or **any of these is true** (or). **+ Group** puts a group inside a group, up to three levels, and a rule
