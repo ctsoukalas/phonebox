@@ -37,6 +37,7 @@ const T = {
   'zh-Hant': ['Sonar 離線', '正在連線至 Sonar…', '請在電腦設定中開啟 SteelSeries Sonar（Control Deck › 選用音訊整合）', '請更新 PhoneBox 代理程式以使用 Sonar Mixer', '唯讀：請在小工具設定中允許變更', 'Sonar 目前無法使用 ChatMix', '經典', '實況主', '直播', '監聽', '主音量', '遊戲', '聊天', '媒體', 'Aux', '麥克風', '未安裝 SteelSeries GG', 'SteelSeries GG 未執行', '此 SteelSeries GG 沒有 Sonar', 'SteelSeries GG 中的 Sonar 已關閉', 'Sonar 正在啟動', 'Sonar 沒有回應'],
   ja: ['Sonar はオフラインです', 'Sonar に接続しています…', 'PC の設定で SteelSeries Sonar をオンにしてください（Control Deck › オプションのオーディオ連携）', 'Sonar Mixer を使うには PhoneBox エージェントを更新してください', '読み取り専用：ウィジェットの設定で変更を許可してください', '現在 Sonar で ChatMix は使用できません', 'クラシック', 'ストリーマー', '配信', 'モニタリング', 'マスター', 'ゲーム', 'チャット', 'メディア', 'Aux', 'マイク', 'SteelSeries GG がインストールされていません', 'SteelSeries GG が起動していません', 'この SteelSeries GG には Sonar がありません', 'SteelSeries GG で Sonar がオフになっています', 'Sonar を起動しています', 'Sonar が応答しません'],
   ko: ['Sonar 오프라인', 'Sonar에 연결하는 중…', '컴퓨터 설정에서 SteelSeries Sonar를 켜세요 (Control Deck › 선택 오디오 연동)', 'Sonar Mixer를 사용하려면 PhoneBox 에이전트를 업데이트하세요', '읽기 전용: 위젯 설정에서 변경을 허용하세요', '지금은 Sonar에서 ChatMix를 사용할 수 없습니다', '클래식', '스트리머', '스트리밍', '모니터링', '마스터', '게임', '채팅', '미디어', 'Aux', '마이크', 'SteelSeries GG가 설치되어 있지 않습니다', 'SteelSeries GG가 실행 중이 아닙니다', '이 SteelSeries GG에는 Sonar가 없습니다', 'SteelSeries GG에서 Sonar가 꺼져 있습니다', 'Sonar를 시작하는 중', 'Sonar가 응답하지 않습니다'],
+  fa: ['Sonar آفلاین است', 'در حال اتصال به Sonar…', 'SteelSeries Sonar را در تنظیمات رایانه روشن کنید (Control Deck › یکپارچه‌سازی‌های صوتی اختیاری)', 'برای استفاده از Sonar Mixer، عامل PhoneBox را به‌روز کنید', 'فقط خواندنی: در تنظیمات ابزارک اجازه تغییر بدهید', 'ChatMix اکنون در Sonar در دسترس نیست', 'کلاسیک', 'استریمر', 'پخش', 'مانیتورینگ', 'اصلی', 'بازی', 'گفتگو', 'رسانه', 'Aux', 'میکروفون', 'SteelSeries GG نصب نیست', 'SteelSeries GG اجرا نمی‌شود', 'این SteelSeries GG دارای Sonar نیست', 'Sonar در SteelSeries GG خاموش است', 'Sonar در حال راه‌اندازی است', 'Sonar پاسخ نمی‌دهد'],
 };
 
 const SETTINGS = {
@@ -135,6 +136,10 @@ const SETTINGS = {
  "ko": [
   "SteelSeries Sonar (Sonar Mixer 위젯용)",
   "Sonar Mixer 위젯이 페이지에 있는 동안 이 컴퓨터의 Sonar를 로컬 API로 읽고 설정합니다. 휴대폰에서 바꾸려면 위젯 자체 옵션도 필요합니다."
+ ],
+ "fa": [
+  "SteelSeries Sonar (برای ابزارک Sonar Mixer)",
+  "تا وقتی ابزارک Sonar Mixer روی یک صفحه است، Sonar را روی این رایانه از راه API محلی آن می‌خواند و تنظیم می‌کند. تغییر آن از گوشی به گزینه خود ابزارک هم نیاز دارد."
  ]
 };
 
@@ -346,6 +351,15 @@ const CATALOG = {
   "모니터링 (내가 듣는 소리)",
   "스트리밍 (방송이 듣는 소리)",
   "ChatMix 슬라이더 표시"
+ ],
+ "fa": [
+  "میکسر Sonar",
+  "کانال‌های SteelSeries Sonar و ChatMix (Windows؛ Sonar باید در تنظیمات Control Deck روشن باشد).",
+  "اجازه تغییر Sonar از گوشی",
+  "میکس نمایش‌داده‌شده در حالت استریمر",
+  "مانیتورینگ (آنچه می‌شنوید)",
+  "پخش (آنچه استریم می‌شنود)",
+  "نمایش لغزنده ChatMix"
  ]
 };
 const I18n = window.PhoneBoxI18n;

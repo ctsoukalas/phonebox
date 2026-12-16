@@ -119,6 +119,7 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<IosUsbBridge>());
 builder.Services.AddSingleton<SpotifyControl>();
 builder.Services.AddSingleton<PlexControl>();
 builder.Services.AddSingleton<JellyfinMonitor>();
+ExtraWidgets.AddServices(builder.Services, configDir); // this fork's widgets (ExtraWidgets.cs)
 builder.Services.AddSingleton<ControlDeck>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ControlDeck>());
 builder.Services.AddSingleton<PushStore>();
@@ -1096,6 +1097,7 @@ app.MapGet("/api/jellyfin/poster", async (string? id, JellyfinMonitor jellyfin, 
     res.Headers.CacheControl = "no-store";
     return await jellyfin.Poster(id, ct) is { } img ? Results.File(img.Data, img.Type) : Results.NotFound();
 });
+ExtraWidgets.Map(app); // this fork's widgets: Game performance, Display modes, Speed test, Twitch
 app.MapPost("/api/jellyfin/test", async (JellyfinConfig body, JellyfinMonitor jellyfin, CancellationToken ct) =>
     Results.Json(await jellyfin.Test(body, ct)));
 // Computer time: the totals and top apps one widget shows. The whole list of recorded apps and Clear are for Settings and stay local.

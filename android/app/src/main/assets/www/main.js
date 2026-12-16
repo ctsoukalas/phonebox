@@ -42,6 +42,7 @@ import './widgets/phoneapps.js';
 import './widgets/phone-queue.js';
 import './widgets/ha-voice.js';
 import './widgets/sonar.js';
+import './widgets/extras.js'; // this fork's widgets (Game performance, Display modes, Speed test, Twitch, Habits)
 
 // PhoneBox desk panel. Pages are grids of widgets, designed in the agent's settings page.
 // A phone is 12 × 6. A tablet keeps the 12 columns and adds rows, so the page holds more widgets.

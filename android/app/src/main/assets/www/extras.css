@@ -1,0 +1,165 @@
+/* This fork's widgets (widgets/extras.js): Game performance, Display modes, Speed test, Twitch and Habits. They share
+   a head (an icon, an upper-case title and a muted note on the right) and a status line; .xw-off dims a widget that
+   has nothing to show. Sizes follow the widget's box (container queries), so they work from small tiles up. */
+.xw{display:flex;flex-direction:column;gap:clamp(4px,3cqh,10px);padding:clamp(8px,5cqh,14px) clamp(10px,4cqw,16px)}
+.xw-head{display:flex;align-items:center;gap:7px;flex:none;min-width:0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.xw-head[hidden]{display:none}
+.xw-head .ico{width:15px;height:15px;flex:none;color:var(--xw-c,var(--muted))}
+.xw-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xw-head .xw-sub{margin-inline-start:auto;letter-spacing:0;text-transform:none;font-weight:600}
+.xw-sub{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.xw-status{font-size:12px;color:var(--muted);line-height:1.35}
+.xw-status:empty{display:none}
+.xw.xw-off .xw-status{flex:1;display:grid;place-items:center;text-align:center}
+.xw button{touch-action:manipulation}
+
+/* Game performance: the frame rate large in its band's colour, the 1% low and frame time under it, a minute's line */
+.gperf{--xw-c:#1ed4a0;--band:#1ed4a0}
+.gperf[data-band=ok]{--band:#f5a20a}
+.gperf[data-band=bad]{--band:#e5484d}
+.gperf-main{display:flex;align-items:baseline;gap:6px;flex:none;line-height:1}
+.gperf-fps{font-size:clamp(28px,30cqh,86px);font-weight:800;color:var(--band);font-variant-numeric:tabular-nums}
+.gperf-unit{font-size:clamp(11px,7cqh,16px);font-weight:700;color:var(--muted);letter-spacing:.08em}
+.gperf-facts{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
+.gperf-facts b{color:var(--text);font-variant-numeric:tabular-nums;font-weight:700}
+.gperf-chart{flex:1;min-height:0;width:100%}
+.gperf-main[hidden],.gperf-facts[hidden],.gperf-chart[hidden]{display:none}
+
+/* Display modes: toggles for Night light and HDR, refresh rates as chips, one block per display */
+.dmodes{--xw-c:#5b9cff}
+.dmodes-body{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow:auto}
+.dmodes-display{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.dmodes-name{display:flex;align-items:baseline;gap:6px;width:100%;font-weight:700;font-size:13px;min-width:0}
+.dmodes-name>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dmodes-toggle{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.07);font-size:12.5px;font-weight:650;color:var(--text)}
+.dmodes-toggle .ico{width:15px;height:15px}
+.dmodes-toggle.on{background:#f5a20a2e;color:#ffd38a}
+.dmodes-state{font-size:11px;color:var(--muted);font-weight:600}
+.dmodes-toggle.on .dmodes-state{color:inherit}
+.dmodes-rates{display:flex;flex-wrap:wrap;gap:5px}
+.dmodes-rate.on{background:#5b9cff40;color:#cfe0ff}
+.dmodes button:disabled{opacity:.55}
+.dmodes .dmodes-rate.on:disabled{opacity:1}
+.dmodes-busy{cursor:progress}
+
+/* Speed test: download and upload side by side, ping and jitter, the downloads' line, a Run button or the progress */
+.spd{--xw-c:#2ea8f0;--accent:#2ea8f0}
+.spd-figures{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none}
+.spd-figure{display:flex;flex-direction:column;gap:2px;min-width:0}
+.spd-label{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.spd-label .ico{width:13px;height:13px}
+.spd-value{font-size:clamp(20px,18cqh,48px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05}
+.spd-unit{font-size:11px;color:var(--muted);margin-inline-start:4px;font-weight:650}
+.spd-small{display:flex;gap:14px;font-size:12px;color:var(--muted)}
+.spd-small b{color:var(--text);font-variant-numeric:tabular-nums}
+.spd-chart{flex:1;min-height:0;width:100%}
+.spd-chart[hidden]{display:none}
+.spd-foot{display:flex;align-items:center;gap:8px;flex:none;min-height:28px}
+.spd-progress{flex:1;height:6px;accent-color:var(--accent)}
+.spd-live{font-size:12px;color:var(--text);white-space:nowrap;font-variant-numeric:tabular-nums}
+.spd-run{margin-inline-start:auto;display:inline-flex;align-items:center;gap:5px}
+.spd-run .ico{width:13px;height:13px}
+.spd-progress[hidden],.spd-live[hidden],.spd-run[hidden]{display:none}
+
+/* Twitch: your channel on top, then the live channels you follow, each with a red dot and its viewers */
+.tw{--xw-c:#a970ff}
+.tw-own{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.06);font-size:13px;text-align:start;color:var(--text);flex:none}
+.tw-own.on{background:#a970ff2a}
+.tw-live{background:#e91916;color:#fff;font-size:10.5px;font-weight:800;letter-spacing:.06em;padding:1px 6px;border-radius:4px}
+.tw-list{display:flex;flex-direction:column;gap:2px;flex:1;min-height:0;overflow:auto}
+.tw-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 2px;text-align:start;color:var(--text);background:none;border-radius:8px;width:100%}
+button.tw-row:active,button.tw-own:active{background:rgba(255,255,255,.08)}
+.tw-dot{width:8px;height:8px;border-radius:50%;background:#e91916}
+.tw-who{display:flex;flex-direction:column;min-width:0;font-size:13px}
+.tw-who b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tw-viewers{display:inline-flex;align-items:center;gap:3px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tw-viewers .ico{width:12px;height:12px}
+.tw-none{padding:6px 2px}
+
+/* Habits: a name with its streak, then a row of day squares (today outlined), ticked in the habit colour */
+.habits{--xw-c:#ff7a45;--on:#ff7a45}
+.habits-grid{display:flex;flex-direction:column;gap:clamp(4px,3cqh,9px);flex:1;min-height:0;overflow:auto}
+.habits-row{display:grid;grid-template-columns:minmax(64px,26%) minmax(0,1fr);align-items:center;gap:8px}
+.habits-name{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;font-weight:650}
+.habits-name>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.habits-streak{display:inline-flex;align-items:center;gap:2px;font-size:11px;color:var(--on);font-weight:750;flex:none}
+.habits-streak .ico{width:11px;height:11px}
+.habits-days{display:grid;grid-template-columns:repeat(var(--days,14),minmax(0,1fr));gap:3px}
+.habits-day{aspect-ratio:1;max-height:26px;min-width:0;border-radius:4px;background:rgba(255,255,255,.07);padding:0;border:1px solid transparent}
+.habits-day.on{background:var(--on)}
+.habits-day.today{border-color:var(--text)}
+
+/* Hydration reminder: a glass that fills up to the day's share of the goal (a slow wave on its surface), the figures
+   beside it, the glass sizes as buttons, the last seven days as bars; the day's drinks open over the widget, and a
+   reminder asks over the whole panel (.hyd-ask). */
+.hyd{--xw-c:#38bdf8;--hyd:#38bdf8;position:relative}
+.hyd.hyd-done{--hyd:#34d399}
+.hyd-main{display:flex;align-items:center;gap:clamp(8px,4cqw,18px);flex:1;min-height:0}
+.hyd-glass{position:relative;flex:none;height:100%;max-height:clamp(60px,62cqh,320px);aspect-ratio:.72;min-height:46px;padding:0;
+  border:2px solid color-mix(in srgb,var(--hyd) 55%,transparent);border-top-width:0;border-radius:6px 6px 16px 16px/6px 6px 22px 22px;
+  background:rgba(255,255,255,.04);overflow:hidden;cursor:pointer;clip-path:polygon(0 0,100% 0,90% 100%,10% 100%)}
+.hyd-water{position:absolute;inset:auto 0 0;height:var(--lvl,0%);min-height:0;padding:0;background:linear-gradient(180deg,color-mix(in srgb,var(--hyd) 85%,#fff),var(--hyd));
+  transition:height .8s cubic-bezier(.3,1.3,.5,1),background .4s}
+.hyd-water::before{content:"";position:absolute;left:0;top:-5px;width:calc(100% + 24px);height:6px;
+  background:radial-gradient(ellipse 12px 6px at 50% 100%,color-mix(in srgb,var(--hyd) 85%,#fff) 97%,transparent 100%) 0 0/24px 6px repeat-x;
+  animation:hyd-wave 1.8s linear infinite}
+.hyd-water.empty::before{display:none}
+.hyd-pct{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-size:clamp(12px,9cqh,22px);color:var(--text);
+  text-shadow:0 1px 3px rgba(0,0,0,.55);font-variant-numeric:tabular-nums}
+@keyframes hyd-wave{from{transform:translateX(-24px)}to{transform:translateX(0)}}
+@media (prefers-reduced-motion:reduce){.hyd-water::before{animation:none}.hyd-water{transition:none}}
+html.safe-gfx .hyd-water::before{animation:none}
+.hyd-info{display:flex;flex-direction:column;gap:3px;min-width:0}
+.hyd-amt{font-size:clamp(12px,8cqh,20px);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.hyd-amt b{font-size:clamp(20px,17cqh,44px);color:var(--text);font-weight:800;line-height:1}
+.hyd-left{font-size:12.5px;color:var(--muted)}
+.hyd-done .hyd-left{color:var(--hyd);font-weight:700}
+.hyd-streak{display:flex;align-items:center;gap:4px;font-size:12px;color:#fbbf24;font-weight:650}
+.hyd-streak:empty{display:none}
+.hyd-streak .ico{width:14px;height:14px}
+.hyd-cups{display:flex;gap:5px;flex:none}
+.hyd-cup{flex:1;min-width:0;min-height:32px;padding:4px 6px;border-radius:10px;background:color-mix(in srgb,var(--hyd,#38bdf8) 18%,transparent);
+  color:var(--text);font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hyd-cup:active{transform:scale(.96)}
+.hyd-undo{flex:none;width:34px;min-height:32px;display:grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.07);color:var(--muted)}
+.hyd-undo:disabled{opacity:.35}
+.hyd-undo .ico{width:16px;height:16px}
+.hyd-week{display:flex;gap:5px;flex:none;height:clamp(30px,17cqh,64px)}
+.hyd-week[hidden]{display:none}
+.hyd-day{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;font-size:10px;color:var(--muted)}
+.hyd-track{flex:1;width:100%;max-width:22px;display:flex;align-items:flex-end;border-radius:5px;background:rgba(255,255,255,.06);overflow:hidden}
+.hyd-bar{width:100%;height:var(--h,0%);min-height:2px;background:color-mix(in srgb,var(--xw-c) 55%,transparent);border-radius:5px}
+.hyd-bar.met{background:#34d399}
+.hyd-bar.today{outline:1px solid var(--text);outline-offset:-1px}
+@container (max-height:200px){.hyd-week{display:none}}
+@container (max-height:120px){.hyd-cups{display:none}}
+.hyd-sheet{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;gap:6px;padding:inherit;border-radius:inherit;
+  background:linear-gradient(var(--card),var(--card)),var(--bg,#06080b)}
+.hyd-sheet[hidden]{display:none}
+.hyd-sheet-head{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:13px}
+.hyd-close,.hyd-del{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:rgba(255,255,255,.07);color:var(--muted)}
+.hyd-close .ico,.hyd-del .ico{width:15px;height:15px}
+.hyd-list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.hyd-entry{display:flex;align-items:center;gap:10px;font-size:13px;font-variant-numeric:tabular-nums}
+.hyd-entry .hyd-time{color:var(--muted);min-width:4.5em}
+.hyd-entry b{flex:1}
+.hyd-form{display:flex;gap:5px;flex:none}
+.hyd-other{flex:1;min-width:0;min-height:32px;padding:4px 8px;border-radius:10px;border:1px solid var(--border,rgba(255,255,255,.15));background:transparent;color:var(--text);font:inherit}
+.hyd-form .hyd-cup{flex:none;padding:4px 14px}
+
+/* the reminder's question, over every page */
+.hyd-ask{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.55);animation:hyd-in .25s ease-out}
+.hyd-ask-card{--hyd:#38bdf8;width:min(440px,100%);display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:22px;
+  background:linear-gradient(rgba(255,255,255,.06),rgba(255,255,255,.06)),var(--bg,#06080b);border:1px solid rgba(56,189,248,.35);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.hyd-ask-title{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800}
+.hyd-ask-title .ico{width:28px;height:28px;color:var(--hyd);animation:hyd-drop 1.6s ease-in-out infinite}
+.hyd-ask-line{color:var(--muted);font-size:14px}
+.hyd-ask-q{font-weight:700;font-size:14px}
+.hyd-ask-cups{display:flex;flex-wrap:wrap;gap:8px}
+.hyd-ask-cups .hyd-cup{min-height:48px;font-size:15px;flex:1 1 30%}
+.hyd-ask-actions{display:flex;gap:8px}
+.hyd-ask-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;border-radius:12px;background:rgba(255,255,255,.07);color:var(--muted);font-weight:650}
+.hyd-ask-btn .ico{width:16px;height:16px}
+@keyframes hyd-in{from{opacity:0}to{opacity:1}}
+@keyframes hyd-drop{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.hyd-ask,.hyd-ask-title .ico{animation:none}}

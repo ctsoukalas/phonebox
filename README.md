@@ -52,7 +52,7 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 <sub>Example layouts with demo data.</sub></p>
 
 PhoneBox pairs a full-screen **Android app** with a small **desktop agent**. Build your panel in a browser-based
-visual editor: **163 widgets**, **34 templates**, multiple pages and a live preview. Connect several phones with
+visual editor: **170 widgets**, **34 templates**, multiple pages and a live preview. Connect several phones with
 their own layouts, or switch one phone between paired computers.
 
 ## What you can do
@@ -64,6 +64,9 @@ their own layouts, or switch one phone between paired computers.
 | **Touch controls** | App and URL shortcuts, key combinations and macros; application audio, microphone, media, OBS and system controls through [Control Deck](docs/CONTROL-DECK.md) |
 | **Everyday use** | Now Playing, internet radio, clocks, weather, calendars, Slack mentions, prayer times, notes, checklists, pomodoro and timers |
 | **Automation** | Webhook values and notifications, MQTT, Home Assistant controls and dashboards, and rules that react to activity on the computer |
+
+This fork adds **Game performance** (FPS through PresentMon), **Display modes** (Night light, HDR, refresh rate), **Speed test**,
+**Twitch**, a **Habit tracker** and a **Hydration reminder**: see [docs/EXTRA-WIDGETS.md](docs/EXTRA-WIDGETS.md).
 
 No Android phone at hand? Turn on the **browser panel** and open the panel in Safari on an iPhone or iPad, an old
 tablet or any computer's browser over Wi-Fi or Tailscale, then add it to the home screen

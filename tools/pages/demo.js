@@ -851,7 +851,98 @@
     return { ok: true };
   }
 
+  // This fork's widgets (ExtraWidgets.cs): made-up answers in the agent's shapes. Game performance shows a game at about
+  // 140 fps (__demoGamePerf = 'off', 'denied', 'nogame' shows those states); Display modes two displays, the second
+  // without HDR; Speed test runs for about six seconds; Twitch a connected account with three live channels. The
+  // settings cards' PresentMon switch and Twitch connection are kept in memory.
+  const xd = {
+    displays: [{ id: '\\\\.\\DISPLAY1', name: 'LG ULTRAGEAR', primary: true, hz: 144, rates: [60, 100, 120, 144], hdr: false },
+      { id: '\\\\.\\DISPLAY2', name: 'DELL U2720Q', primary: false, hz: 60, rates: [30, 60], hdr: null }],
+    nightLight: false,
+    speed: { history: [
+      { at: Date.now() - 86_400_000, downMbps: 482.3, upMbps: 41.9, pingMs: 11.2, jitterMs: 1.8 },
+      { at: Date.now() - 3_600_000, downMbps: 511.7, upMbps: 43.4, pingMs: 9.8, jitterMs: 1.1 }], startedAt: 0 },
+    presentMon: { enabled: true, path: '' },
+    twitch: { clientId: 'abcdefghijklmnopqrstuvwxyz0123', connected: true, login: 'deskpanel', displayName: 'DeskPanel', pending: null },
+  };
+  const xWidgets = async (type, option) => shownWidgets(await config()).filter((w) => w.type === type && (!option || w.options?.[option] === true));
+  async function extrasDemo(method, path, q, body) {
+    if (path === '/api/gameperf') {
+      const forced = window.__demoGamePerf;
+      if (forced) return json({ status: forced, error: null, app: null, fps: null, low1: null, frameMs: null, history: [] });
+      const t = Date.now() / 1000, fps = (s) => Math.round((141 + 9 * Math.sin(s / 7) + 4 * Math.sin(s * 1.3)) * 10) / 10;
+      const now = fps(t);
+      return json({ status: 'ok', error: null, app: 'Starfall', fps: now, low1: Math.round(now * 0.71 * 10) / 10, frameMs: Math.round(100000 / now) / 100,
+        history: Array.from({ length: 60 }, (_, i) => fps(t - 59 + i)) });
+    }
+    if (path === '/api/display-modes') return json({ status: 'ok', displays: xd.displays, nightLight: xd.nightLight, control: (await xWidgets('display-modes', 'control')).length > 0 });
+    if (path === '/api/display-modes/set' && method === 'POST') {
+      if (!(await xWidgets('display-modes', 'control')).length) return json({ ok: false, error: "Allow changes from the phone in the Display modes widget's settings first" });
+      const what = q.get('what'), value = Number(q.get('value')), d = xd.displays.find((x) => x.id === q.get('display'));
+      if (what === 'nightlight' && (value === 0 || value === 1)) xd.nightLight = value === 1;
+      else if (what === 'hdr' && d && d.hdr != null && (value === 0 || value === 1)) d.hdr = value === 1;
+      else if (what === 'hz' && d && d.rates.includes(value)) d.hz = value;
+      else return json({ ok: false, error: 'Unknown change' });
+      return json({ ok: true });
+    }
+    if (path === '/api/speedtest' || path === '/api/speedtest/run') {
+      const allowed = (await xWidgets('speedtest')).length > 0, sp = xd.speed;
+      if (path.endsWith('/run') && method === 'POST') {
+        if (!allowed) return json({ ok: false, error: 'Add a Speed test widget to an enabled page first' });
+        if (!sp.startedAt) sp.startedAt = Date.now();
+        return json({ ok: true });
+      }
+      let running = false, phase = null, progress = 0, liveMbps = null;
+      if (sp.startedAt) {
+        const e = (Date.now() - sp.startedAt) / 1000;
+        if (e >= 6) { sp.history.push({ at: Date.now(), downMbps: 497.4, upMbps: 42.8, pingMs: 10.4, jitterMs: 1.4 }); sp.history = sp.history.slice(-30); sp.startedAt = 0; }
+        else {
+          running = true;
+          [phase, progress] = e < 1 ? ['ping', e] : e < 3.5 ? ['down', (e - 1) / 2.5] : ['up', (e - 3.5) / 2.5];
+          liveMbps = phase === 'down' ? 380 + 110 * progress : phase === 'up' ? 30 + 12 * progress : null;
+        }
+      }
+      return json({ running, phase, progress, liveMbps, error: null, history: sp.history, allowed });
+    }
+    if (path === '/api/twitch') {
+      const tw = xd.twitch, canOpen = (await xWidgets('twitch', 'open')).length > 0;
+      if (!tw.connected) return json({ status: 'off', error: null, me: null, live: [], updated: null, canOpen });
+      const ago = (m) => Date.now() - m * 60_000;
+      return json({ status: 'ok', error: null, canOpen, updated: Date.now() - 20_000,
+        me: { login: tw.login, name: tw.displayName, live: false, viewers: null, startedAt: null, title: null, game: null, followers: 1284 },
+        live: [
+          { login: 'pixelharbor', name: 'PixelHarbor', game: 'Factory Builder', title: 'Megabase day 41', viewers: 18450, startedAt: ago(214) },
+          { login: 'quietspeedrun', name: 'QuietSpeedrun', game: 'Platformer Classics', title: 'Any% attempts', viewers: 2310, startedAt: ago(58) },
+          { login: 'lofi_desk', name: 'lofi_desk', game: 'Music', title: 'beats to code to', viewers: 412, startedAt: ago(1290) }] });
+    }
+    if (path === '/api/twitch/open' && method === 'POST')
+      return json((await xWidgets('twitch', 'open')).length ? { ok: true } : { ok: false, error: "Allow opening channels in the Twitch widget's settings first" });
+    if (path === '/api/extras/presentmon') {
+      if (method === 'POST') { const b = parse(body) || {}; xd.presentMon = { enabled: b.enabled === true, path: String(b.path || '').trim() }; }
+      return json({ ok: true, enabled: xd.presentMon.enabled, path: xd.presentMon.path, found: 'C:\\Users\\you\\AppData\\Local\\PhoneBox\\tools\\PresentMon-2.3.0-x64.exe', windows: true });
+    }
+    const twStatus = () => json({ clientId: xd.twitch.clientId, connected: xd.twitch.connected, login: xd.twitch.connected ? xd.twitch.login : null,
+      displayName: xd.twitch.connected ? xd.twitch.displayName : null, pending: xd.twitch.pending, error: null });
+    if (path === '/api/twitch/status') return twStatus();
+    if (path === '/api/twitch/client' && method === 'POST') {
+      const id = String((parse(body) || {}).clientId || '').trim();
+      if (id && !/^[a-z0-9]{1,64}$/.test(id)) return json({ error: 'A Twitch client ID has only lower-case letters and digits' }, 400);
+      if (id !== xd.twitch.clientId) xd.twitch = { ...xd.twitch, clientId: id || null, connected: false, pending: null };
+      return json({ ok: true });
+    }
+    if (path === '/api/twitch/connect' && method === 'POST') {
+      if (!xd.twitch.clientId) return json({ error: "Save your Twitch application's client ID first" }, 400);
+      xd.twitch.pending = { userCode: 'ABCD-EFGH', uri: 'https://www.twitch.tv/activate', expiresAt: Date.now() + 1_800_000 };
+      setTimeout(() => { xd.twitch = { ...xd.twitch, connected: true, pending: null }; }, 4000); // the demo "enters" the code
+      return twStatus();
+    }
+    if (path === '/api/twitch/disconnect' && method === 'POST') { xd.twitch = { ...xd.twitch, connected: false, pending: null }; return twStatus(); }
+    return null;
+  }
+
   async function handle(method, path, q, body, headers) {
+    const extra = await extrasDemo(method, path, q, body);
+    if (extra) return extra;
     if (path === '/api/controls/obs') return json(deckObsState());
     if (path.startsWith('/api/controls/obs/') && method === 'POST') {
       // ObsMonitor.DeckAct: only when a widget allows control, and only for inputs, sources and scenes OBS really has
