@@ -138,3 +138,23 @@ test('ounces, the week and the translation', async ({ page }) => {
   await expect(page.locator('.hyd .xw-title')).toHaveText('Ενυδάτωση');
   await expect(page.locator('.hyd .xw-sub')).toHaveText('Οι υπενθυμίσεις είναι απενεργοποιημένες');
 });
+
+test('a short, wide widget (12 × 2) keeps the glass sizes beside the glass, so a drink can be logged at any time', async ({ page }) => {
+  await page.setViewportSize({ width: 914, height: 411 }); // a phone in landscape
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], display: { language: 'en' },
+      pages: [{ id: 'water', title: 'Water', widgets: [{ id: 'hy', type: 'hydration', x: 0, y: 4, w: 12, h: 2, options: { goal: 1000, remind: false } }] }] }));
+  });
+  await page.goto('/panel/');
+  const box = page.locator('.hyd');
+  await expect(box).toBeVisible();
+  const cups = box.locator('.hyd-cups');
+  await expect(cups).toBeVisible();
+  const glass = await box.locator('.hyd-glass').boundingBox(), row = await cups.boundingBox();
+  expect(row.x).toBeGreaterThan(glass.x + glass.width); // beside the glass, not under it
+  if (process.env.HYD_SHOT) await box.screenshot({ path: process.env.HYD_SHOT });
+  await cups.getByRole('button', { name: '+250 ml' }).click();
+  await expect(box.locator('.hyd-pct')).toHaveText('25%');
+});

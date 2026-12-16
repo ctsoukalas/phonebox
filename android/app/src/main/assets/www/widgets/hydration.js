@@ -191,7 +191,8 @@ W.hydration = {
     week.setAttribute('aria-label', tp('Last 7 days'));
     const sheet = h('div', 'hyd-sheet');
     sheet.hidden = true;
-    box.append(head, main, cupRow, week, sheet);
+    // the glass and the glass sizes: stacked, or side by side in a short, wide widget (extras.css)
+    box.append(head, h('div', 'hyd-body', main, cupRow), week, sheet);
 
     let shownDay = '', shownNext = '';
     const nextText = () => {

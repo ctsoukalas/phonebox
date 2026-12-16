@@ -132,7 +132,15 @@ html.safe-gfx .hyd-water::before{animation:none}
 .hyd-bar.met{background:#34d399}
 .hyd-bar.today{outline:1px solid var(--text);outline-offset:-1px}
 @container (max-height:200px){.hyd-week{display:none}}
+.hyd-body{display:flex;flex-direction:column;gap:clamp(4px,3cqh,10px);flex:1;min-height:0}
 @container (max-height:120px){.hyd-cups{display:none}}
+/* a short, wide strip (a 12 × 2 tile): the glass sizes go beside the glass rather than away, so a drink can always be
+   logged with one tap, not only from a reminder */
+@container (max-height:200px) and (min-width:340px){
+  .hyd-body{flex-direction:row;align-items:center;gap:clamp(10px,4cqw,24px)}
+  .hyd-body>.hyd-main{flex:none;height:100%}
+  .hyd-body>.hyd-cups{display:flex;flex:1;min-width:0;max-width:520px;margin-inline-start:auto}
+}
 .hyd-sheet{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;gap:6px;padding:inherit;border-radius:inherit;
   background:linear-gradient(var(--card),var(--card)),var(--bg,#06080b)}
 .hyd-sheet[hidden]{display:none}
