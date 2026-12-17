@@ -9,10 +9,10 @@ import './twitch.js';
 import './habits.js';
 import './hydration.js';
 
-// The page buttons' icons. main.js defines WIDGET_ICONS after its imports run, so they are added once it has loaded
+// The page buttons' icons (Sonar Mixer's too, so main.js's WIDGET_ICONS line stays as upstream has it). main.js defines WIDGET_ICONS after its imports run, so they are added once it has loaded
 // (reading it earlier throws a ReferenceError: then this tries again a moment later).
 const addIcons = () => {
-  try { Object.assign(WIDGET_ICONS, { 'game-perf': '🎮', 'display-modes': '🖥️', speedtest: '⚡', twitch: '📺', habits: '🔥', hydration: '💧' }); }
+  try { Object.assign(WIDGET_ICONS, { 'sonar-mixer': '🎧', 'game-perf': '🎮', 'display-modes': '🖥️', speedtest: '⚡', twitch: '📺', habits: '🔥', hydration: '💧' }); }
   catch (e) { if (e instanceof ReferenceError) setTimeout(addIcons, 0); else throw e; }
 };
 queueMicrotask(addIcons);

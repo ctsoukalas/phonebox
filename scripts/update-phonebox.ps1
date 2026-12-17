@@ -6,8 +6,13 @@
 .DESCRIPTION
   1. Stops when the working tree has uncommitted changes (untracked files are ignored), or when main is not checked out.
   2. Fetches `upstream` and merges upstream/main into main (a merge commit; never a rebase or a forced push).
-  3. On a merge conflict: aborts the merge, so the checkout is exactly as before, logs the conflicted files and shows
-     a Windows notification. Conflicts are never resolved automatically.
+  3. On a merge conflict, two things are resolved automatically: README.md's widget/template counts (only a block
+     whose sides differ in nothing but those numbers; the numbers are counted from widgets.json and templates.json),
+     and any conflict git's rerere has seen resolved before (the script turns rerere on). If that resolves every
+     file, the merge is committed and tools\check-release.py is run. Otherwise it aborts the merge, so the checkout
+     is exactly as before, logs the conflicted files and shows a Windows notification. Resolve those by hand once
+     (git merge upstream/main, fix, commit): rerere remembers it.
+     Fork features stay out of upstream's lines (see docs/EXTRA-WIDGETS.md), which is what keeps conflicts rare.
   4. When the merge brought changes: rebuilds the agent and restarts it through scripts\install.ps1 (the source
      install: dotnet publish to a staging folder, stop, copy to %LOCALAPPDATA%\PhoneBox\app, start).
   5. When anything under android/ changed: builds the APK (gradlew assembleRelease, as install.ps1 -Apk does) and
@@ -87,6 +92,31 @@ function Stop-Update([int]$code, [string]$message, [switch]$notify) {
     exit $code
 }
 
+# README.md's "**N widgets**, **N templates**" line conflicts whenever upstream adds a widget or template, because the
+# fork's count is upstream's plus its own widgets. A conflicted block is taken from upstream only when the two sides
+# differ in nothing but those numbers; the numbers are then counted from widgets.json and templates.json (what
+# tools\check-release.py checks). Returns $true when README.md has no conflict markers left.
+function Resolve-ReadmeCounts {
+    $path = Join-Path $root 'README.md'
+    $text = [IO.File]::ReadAllText($path)
+    $norm = { param($s) $s -replace '\*\*\d+ widgets\*\*', '**N widgets**' -replace '\*\*\d+ templates\*\*', '**N templates**' }
+    $pattern = '(?ms)^<<<<<<< [^\r\n]*\r?\n(.*?)^(?:\|\|\|\|\|\|\| [^\r\n]*\r?\n.*?)?^=======\r?\n(.*?)^>>>>>>> [^\r\n]*\r?\n'
+    $text = [regex]::Replace($text, $pattern, {
+        param($m)
+        if ((& $norm $m.Groups[1].Value) -ceq (& $norm $m.Groups[2].Value)) { $m.Groups[2].Value } else { $m.Value }
+    })
+    if ($text -match '(?m)^(<<<<<<<|>>>>>>>) ') { return $false }
+    try {
+        # an argument, not the pipeline: Windows PowerShell 5.1 sends a JSON array down a pipeline as one object
+        $widgets = (ConvertFrom-Json ([IO.File]::ReadAllText((Join-Path $root 'agent\PhoneBox.Agent\widgets.json')))).Count
+        $templates = (ConvertFrom-Json ([IO.File]::ReadAllText((Join-Path $root 'agent\PhoneBox.Agent\templates.json')))).Count
+        if (-not $widgets -or -not $templates) { throw 'an empty catalog' }
+    } catch { Write-Log "README.md: could not count the catalog ($($_.Exception.Message))" 'WARN'; return $false }
+    $text = $text -replace '\*\*\d+ widgets\*\*', "**$widgets widgets**" -replace '\*\*\d+ templates\*\*', "**$templates templates**"
+    [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding $false))
+    return $true
+}
+
 Write-Log "=== PhoneBox update in $root ==="
 
 # --- 1. preconditions ---------------------------------------------------------------------------------------------
@@ -109,7 +139,26 @@ $behind = [int](Get-Git @('rev-list', '--count', "HEAD..upstream/$branch"))[0]
 Write-Log "Local $branch is at $($before.Substring(0, 8)); upstream has $behind new commit(s)."
 
 if ($behind -gt 0) {
+    # rerere: a conflict resolved once (by hand or below) is resolved the same way the next time it comes up
+    [void](Get-Git @('config', 'rerere.enabled', 'true'))
+    [void](Get-Git @('config', 'rerere.autoupdate', 'true'))
     if ((Invoke-Logged git @('-C', $root, 'merge', '--no-ff', '--no-edit', "upstream/$branch")) -ne 0) {
+        $conflicts = Get-Git @('diff', '--name-only', '--diff-filter=U')
+        if ($conflicts -contains 'README.md' -and (Resolve-ReadmeCounts)) {
+            [void](Get-Git @('add', 'README.md'))
+            Write-Log 'README.md: resolved the widget/template count conflict (upstream text, counts from widgets.json and templates.json).'
+            $conflicts = Get-Git @('diff', '--name-only', '--diff-filter=U')
+        }
+        if (-not $conflicts.Count -and -not (Test-Path (Join-Path $root '.git\MERGE_HEAD'))) {
+            Stop-Update 2 'The merge stopped without conflicted files; check git status.' -notify
+        }
+        if (-not $conflicts.Count) {
+            if ((Invoke-Logged git @('-C', $root, 'commit', '--no-edit')) -ne 0) { Stop-Update 2 'Conflicts were resolved automatically, but the merge commit failed; check git status.' -notify }
+            Write-Log 'Every conflict was resolved automatically (README counts and/or rerere); merge committed.' 'WARN'
+            if ((Invoke-Logged python @((Join-Path $root 'tools\check-release.py'))) -ne 0) { Write-Log 'tools\check-release.py failed after the automatic resolution; check it.' 'WARN' }
+        }
+    }
+    if (Test-Path (Join-Path $root '.git\MERGE_HEAD')) {
         $conflicts = Get-Git @('diff', '--name-only', '--diff-filter=U')
         Write-Log 'Merge conflict in:' 'ERROR'
         $conflicts | ForEach-Object { Write-Log "  $_" 'ERROR' }

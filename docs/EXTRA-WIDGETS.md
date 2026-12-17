@@ -146,7 +146,22 @@ is in `widgets/extras.js` and the six modules it imports, with `extras.css`, `ex
 - `Program.cs` and `Lan.cs`: one line each.
 - `main.js`: one import.
 - `index.html` and `settings.html`: the script and style tags.
-- `widgets.json`: six entries.
+- `widgets.json`: six entries (seven with the Sonar Mixer), all right after the opening `[`, so no upstream line
+  changes (upstream inserts its widgets in the middle; adding them at the end would mean editing upstream's last line).
 - `demo.js`: one block.
+- `README.md`: the widget count, which is upstream's plus seven.
+
+### Keeping upstream merges conflict-free
+
+`scripts/update-phonebox.ps1` merges upstream every day. Git only conflicts when both sides change the same or
+neighbouring lines, so:
+
+- Never edit a line upstream owns when a new line or a new file will do. Long one-line lists are the worst
+  (`WIDGET_ICONS` in `main.js`, `"controls"` in `config.default*.json`, the `finally` of `ControlDeck.ExecuteAsync`):
+  add icons in `widgets/extras.js`, rely on a C# default instead of a key in the default configs, and put
+  `ControlDeck` state in a partial file (`ControlDeck.Sonar.cs`) with a single hook line.
+- The README count is the one shared line that has to change; the update script resolves its conflict by itself
+  (counting `widgets.json` and `templates.json`). It also turns on git's rerere, so a conflict resolved by hand once
+  is resolved the same way next time.
 
 Tests: `ExtraWidgetsTests.cs`, `tools/ui-tests/extra-widgets.spec.js` and `tools/ui-tests/hydration.spec.js`.
