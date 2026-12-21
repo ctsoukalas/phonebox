@@ -144,8 +144,11 @@ is in `widgets/extras.js` and the six modules it imports, with `extras.css`, `ex
 `extras-settings.js` (the two settings cards). The upstream files changed are kept to a few lines, to make merges easy:
 
 - `Program.cs` and `Lan.cs`: one line each.
-- `main.js`: one import.
-- `index.html` and `settings.html`: the script and style tags.
+- `main.js`: one import (`widgets/extras.js`, which imports the Sonar Mixer and the six widgets, the text files
+  `sonar-i18n.js`, `extras-i18n.js` and `hydration-i18n.js`, and adds `sonar.css` and `extras.css`). The panel's
+  `index.html` is left exactly as upstream has it: its script tags are where upstream works most.
+- `settings.html`: one script tag, `fork-settings.js` after `icons.js`, which loads the text files and
+  `extras-settings.js` in order; and the Sonar option in the Audio integration line.
 - `widgets.json`: six entries (seven with the Sonar Mixer), all right after the opening `[`, so no upstream line
   changes (upstream inserts its widgets in the middle; adding them at the end would mean editing upstream's last line).
 - `demo.js`: one block.

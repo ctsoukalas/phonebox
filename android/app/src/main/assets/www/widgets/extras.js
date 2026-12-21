@@ -1,7 +1,14 @@
-// This fork's widgets, imported by main.js with one line so upstream merges stay easy: Game performance, Display modes,
-// Speed test, Twitch, the Habit tracker and the Hydration reminder. Their styles are in extras.css, their text in
-// extras-i18n.js (hydration-i18n.js for the Hydration reminder).
+// This fork's whole panel side, imported by main.js with its one hook line, so the panel's index.html stays exactly as
+// upstream has it (its script and style tags are where upstream works most, and where merges conflicted): the Sonar
+// Mixer, Game performance, Display modes, Speed test, Twitch, the Habit tracker and the Hydration reminder.
+// The text: the i18n files are plain scripts (the settings page loads them as such through fork-settings.js), imported
+// here first. They run after the deferred i18n.js, which comes before main.js in the page, and before any widget
+// renders. The styles: sonar.css and extras.css, added below.
+import '../sonar-i18n.js';
+import '../extras-i18n.js';
+import '../hydration-i18n.js';
 import { WIDGET_ICONS } from '../main.js';
+import './sonar.js';
 import './game-perf.js';
 import './display-modes.js';
 import './speedtest.js';
@@ -16,3 +23,12 @@ const addIcons = () => {
   catch (e) { if (e instanceof ReferenceError) setTimeout(addIcons, 0); else throw e; }
 };
 queueMicrotask(addIcons);
+
+// The styles go where index.html used to link them, right before appearance.css, so the themes still come after them in
+// the cascade. The page renders its widgets only once the computer's config arrives, by when these local files are in.
+for (const href of ['sonar.css', 'extras.css']) {
+  if (document.querySelector(`link[href="${href}"]`)) continue;
+  const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href });
+  const before = document.querySelector('link[href="appearance.css"]');
+  if (before) before.before(link); else document.head.append(link);
+}

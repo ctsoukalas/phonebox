@@ -47,8 +47,7 @@ import './widgets/pet.js';
 import './widgets/phoneapps.js';
 import './widgets/phone-queue.js';
 import './widgets/ha-voice.js';
-import './widgets/sonar.js';
-import './widgets/extras.js'; // this fork's widgets (Game performance, Display modes, Speed test, Twitch, Habits)
+import './widgets/extras.js'; // this fork's widgets, their text and their styles (widgets/extras.js)
 import './widgets/plugin.js';
 
 // PhoneBox desk panel. Pages are grids of widgets, designed in the agent's settings page.
