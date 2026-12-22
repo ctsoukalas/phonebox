@@ -108,3 +108,24 @@ test('a channel Sonar has not added is left out in Streamer mode too', async ({ 
   await show(page, { sonar: 'stream' });
   await expect(box(page).getByRole('slider', { name: 'Aux volume' })).toHaveCount(0);
 });
+
+// The opt-in lives in Control Deck › Audio integration, added by extras-settings.js (settings.html's line stays upstream's)
+test('the Sonar opt-in shows in Audio integration, saves, and comes back after a redraw', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/settings/#general');
+  await expect(page.locator('[data-bind="ping.host"]')).toBeVisible();
+  const box = page.locator('#controlSettings #xSonarOptIn');
+  await page.locator('#controlSettings summary').filter({ hasText: 'Audio integration' }).click();
+  await expect(box).toBeVisible();
+  await expect(box).toHaveCount(1);
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await expect(page.locator('#save')).toBeEnabled();
+  await page.keyboard.press('Control+s');
+  await expect(page.locator('#save')).toBeDisabled();
+  expect((await page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')))).controls.sonar).toBe(true);
+  await page.reload();
+  await page.locator('#controlSettings summary').filter({ hasText: 'Audio integration' }).click();
+  await expect(box).toBeChecked();
+  await expect(box).toHaveCount(1);
+});

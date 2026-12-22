@@ -6,9 +6,11 @@
 .DESCRIPTION
   1. Stops when the working tree has uncommitted changes (untracked files are ignored), or when main is not checked out.
   2. Fetches `upstream` and merges upstream/main into main (a merge commit; never a rebase or a forced push).
-  3. On a merge conflict, two things are resolved automatically: README.md's widget/template counts (only a block
+  3. On a merge conflict, three things are resolved automatically: README.md's widget/template counts (only a block
      whose sides differ in nothing but those numbers; the numbers are counted from widgets.json and templates.json),
-     and any conflict git's rerere has seen resolved before (the script turns rerere on). If that resolves every
+     any conflict git's rerere has seen resolved before (the script turns rerere on), and a conflict where the fork
+     only inserted lines into an upstream file (scripts\resolve-fork-insertions.py: upstream's version with the
+     fork's lines put back beside the line upstream kept; the agent build then checks the C#). If that resolves every
      file, the merge is committed and tools\check-release.py is run. Otherwise it aborts the merge, so the checkout
      is exactly as before, logs the conflicted files and shows a Windows notification. Resolve those by hand once
      (git merge upstream/main, fix, commit): rerere remembers it.
@@ -149,12 +151,18 @@ if ($behind -gt 0) {
             Write-Log 'README.md: resolved the widget/template count conflict (upstream text, counts from widgets.json and templates.json).'
             $conflicts = Get-Git @('diff', '--name-only', '--diff-filter=U')
         }
+        # the fork only inserts hook lines into upstream's files: a conflict next to one of them is upstream's version
+        # with those lines put back (scripts\resolve-fork-insertions.py; it leaves anything else alone)
+        if ($conflicts.Count) {
+            [void](Invoke-Logged python (@((Join-Path $PSScriptRoot 'resolve-fork-insertions.py')) + $conflicts))
+            $conflicts = Get-Git @('diff', '--name-only', '--diff-filter=U')
+        }
         if (-not $conflicts.Count -and -not (Test-Path (Join-Path $root '.git\MERGE_HEAD'))) {
             Stop-Update 2 'The merge stopped without conflicted files; check git status.' -notify
         }
         if (-not $conflicts.Count) {
             if ((Invoke-Logged git @('-C', $root, 'commit', '--no-edit')) -ne 0) { Stop-Update 2 'Conflicts were resolved automatically, but the merge commit failed; check git status.' -notify }
-            Write-Log 'Every conflict was resolved automatically (README counts and/or rerere); merge committed.' 'WARN'
+            Write-Log 'Every conflict was resolved automatically (README counts, rerere and/or the fork's inserted lines); merge committed.' 'WARN'
             if ((Invoke-Logged python @((Join-Path $root 'tools\check-release.py'))) -ne 0) { Write-Log 'tools\check-release.py failed after the automatic resolution; check it.' 'WARN' }
         }
     }

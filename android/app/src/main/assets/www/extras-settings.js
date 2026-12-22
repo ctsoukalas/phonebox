@@ -119,3 +119,32 @@ new MutationObserver(() => { if (gpLast) gpShow(gpLast); if (twLast) twShow(twLa
 const first = () => { gpLoad(); twLoad(); };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', first, { once: true }); else first();
 })();
+
+// The Sonar Mixer's opt-in (controls.sonar, SonarMixer.cs): a checkbox at the end of Control Deck › Audio integration,
+// added here so settings.html's line that draws that section stays as upstream has it. The page draws the section again
+// on every render (root.replaceChildren), so the box is put back whenever it is missing. It edits the page's own copy
+// of the settings (cfg, from the page's script) and marks them changed, so the page's Save stores it.
+(() => {
+const root = document.getElementById('controlSettings');
+if (!root) return;
+const t = (k, v) => (window.PhoneBoxI18n ? window.PhoneBoxI18n.t(k, v) : k);
+const add = () => {
+  // eslint-disable-next-line no-undef
+  const c = typeof cfg !== 'undefined' && cfg ? cfg.controls : null;
+  if (!c || root.querySelector('#xSonarOptIn')) return;
+  const integration = [...root.querySelectorAll(':scope > details')].find((d) => d.querySelector('summary')?.textContent === t('s.cd.audioInt'));
+  if (!integration) return;
+  const label = t('s.cd.sonar');
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'checkbox', id: 'xSonarOptIn', checked: !!c.sonar });
+  input.setAttribute('aria-label', label);
+  // eslint-disable-next-line no-undef
+  input.oninput = input.onchange = () => { c.sonar = input.checked; changed(); };
+  const field = document.createElement('div'); field.className = 'field';
+  const l = document.createElement('label'); l.textContent = label;
+  field.append(l, input);
+  const hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = t('s.cd.sonarHint');
+  integration.append(field, hint);
+};
+new MutationObserver(add).observe(root, { childList: true });
+})();

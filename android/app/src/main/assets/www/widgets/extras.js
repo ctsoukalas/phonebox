@@ -4,6 +4,7 @@
 // The text: the i18n files are plain scripts (the settings page loads them as such through fork-settings.js), imported
 // here first. They run after the deferred i18n.js, which comes before main.js in the page, and before any widget
 // renders. The styles: sonar.css and extras.css, added below.
+import '../demo-extras.js'; // the web demo's answers for these widgets (does nothing outside the demo)
 import '../sonar-i18n.js';
 import '../extras-i18n.js';
 import '../hydration-i18n.js';

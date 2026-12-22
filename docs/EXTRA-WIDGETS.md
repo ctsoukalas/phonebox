@@ -147,11 +147,14 @@ is in `widgets/extras.js` and the six modules it imports, with `extras.css`, `ex
 - `main.js`: one import (`widgets/extras.js`, which imports the Sonar Mixer and the six widgets, the text files
   `sonar-i18n.js`, `extras-i18n.js` and `hydration-i18n.js`, and adds `sonar.css` and `extras.css`). The panel's
   `index.html` is left exactly as upstream has it: its script tags are where upstream works most.
-- `settings.html`: one script tag, `fork-settings.js` after `icons.js`, which loads the text files and
-  `extras-settings.js` in order; and the Sonar option in the Audio integration line.
+- `settings.html`: one script tag, `fork-settings.js` after `icons.js`, which loads `demo-extras.js`, the text files
+  and `extras-settings.js` in order. `extras-settings.js` also adds the Sonar option to Control Deck › Audio
+  integration, so that line stays as upstream has it.
 - `widgets.json`: six entries (seven with the Sonar Mixer), all right after the opening `[`, so no upstream line
   changes (upstream inserts its widgets in the middle; adding them at the end would mean editing upstream's last line).
-- `demo.js`: one block.
+- `tools/pages/demo.js`: untouched. The web demo's answers for the fork's widgets are in `www/demo-extras.js`, which
+  wraps the demo's `fetch` (and adds `sonar` to `/api/controls/state`); `widgets/extras.js` imports it first and
+  `fork-settings.js` loads it, and it does nothing outside the demo.
 - `README.md`: the widget count, which is upstream's plus seven.
 
 ### Keeping upstream merges conflict-free
@@ -166,5 +169,9 @@ neighbouring lines, so:
 - The README count is the one shared line that has to change; the update script resolves its conflict by itself
   (counting `widgets.json` and `templates.json`). It also turns on git's rerere, so a conflict resolved by hand once
   is resolved the same way next time.
+- Every other fork change to an upstream file only inserts lines. When upstream edits a line next to one of them,
+  the update script runs `scripts/resolve-fork-insertions.py`: it takes upstream's version and puts the fork's lines
+  back beside the neighbouring line upstream kept. It refuses a file where the fork changed an upstream line, so keep
+  it that way: a changed upstream line (like the old `demo.js` and `settings.html` edits) means a conflict to fix by hand.
 
 Tests: `ExtraWidgetsTests.cs`, `tools/ui-tests/extra-widgets.spec.js` and `tools/ui-tests/hydration.spec.js`.

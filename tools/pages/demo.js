@@ -68,7 +68,7 @@
       deviceSerial: null, adbPath: null,
       weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
       night: { enabled: false, start: '00:30', end: '07:30', brightness: 0.02 },
-      display: { appearance: null, showSeconds: true, newYearShow: true, hour12: false, idleReturnSec: 0, vibrate: true, confirmHighRiskSecondTap: true, volumeKeys: true, orientation: 'landscape', theme: 'default', eInk: false, accent: '#2dd4bf',
+      display: { appearance: null, showSeconds: true, newYearShow: true, hour12: false, idleReturnSec: 0, vibrate: true, confirmHighRiskSecondTap: true, otherPcsAsking: false, volumeKeys: true, orientation: 'landscape', theme: 'default', eInk: false, accent: '#2dd4bf',
         pixelShift: false, idleDimMin: 0,
         artTint: true, autoBrightness: false, nightWhenDark: false, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, pin: false, homeScreen: false, keepAwake: true, openOnConnect: true, followComputerLock: false,
         homePage: null, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30 },
@@ -138,8 +138,11 @@
   // off is dropped unless the source is the page's own picture (kept, so turning it on again brings it back)
   const clampInt = (v, def, max) => Number.isFinite(+v) && v !== null && v !== '' ? Math.min(max, Math.max(0, Math.trunc(+v))) : def;
   const cropNum = (v, def, min, max) => Number.isFinite(+v) && v !== null && v !== '' ? Math.min(max, Math.max(min, +v)) : def;
+  const pbFit = (v) => typeof v === 'string' && v.trim().toLowerCase() === 'contain' ? 'contain' : 'cover';
+  const pbPos = (v) => { const s = typeof v === 'string' ? v.trim().toLowerCase() : ''; return s === 'top' || s === 'bottom' ? s : 'center'; };
   const photoBgFor = (pb) => pb && (pb.enabled || pb.source === 'image') ? { enabled: !!pb.enabled, dim: clampInt(pb.dim, 45, 90),
     blur: clampInt(pb.blur, 0, 20), source: pb.source === 'image' ? 'image' : 'photos',
+    fit: pbFit(pb.fit), position: pbPos(pb.position),
     cropX: cropNum(pb.cropX, 50, 0, 100), cropY: cropNum(pb.cropY, 50, 0, 100), cropZoom: cropNum(pb.cropZoom, 100, 100, 400) } : null;
   // a saved config without a Discord section keeps the simulated connection; an explicit enabled: false turns it off
   const dcOn = (c) => c.discord?.enabled !== false;
@@ -340,7 +343,7 @@
   function state(since) {
     const [title, artist, album, dur] = TRACKS[player.track];
     return {
-      update: window.__demoUpdate || null, ts: now(), host: 'DESK-PC', os: window.__demoOs || 'windows', phoneMic: window.__demoPhoneMic || null, cfgVersion: cfgVersion(), pushVersion, evSeq: seq, rules: ['music'], rulesPaused: rulesPaused > now() ? rulesPaused : null,
+      update: window.__demoUpdate || null, ts: now(), host: 'DESK-PC', os: window.__demoOs || 'windows', phoneMic: window.__demoPhoneMic || null, cfgVersion: cfgVersion(), pushVersion, ...(window.__demoNoAgentVersion ? {} : { agentVersion: '__demoAgentVersion' in window ? window.__demoAgentVersion : VERSION }), evSeq: seq, rules: ['music'], rulesPaused: rulesPaused > now() ? rulesPaused : null,
       events: since == null ? [] : events.filter((e) => e.seq > since),
       pc: {
         cpu: Math.max(1, wave(37, 8, 46, 0, 6)), cpuName: 'AMD Ryzen 9 7950X 16-Core Processor', cpuTemp: wave(60, 52, 68), cpuPower: wave(41, 38, 96, 2, 4),
@@ -693,27 +696,17 @@
   const macDeckAudio = () => window.__demoOs === 'macos';
   // a monitor's speakers on macOS: listed, can be the default output, but with no volume the Mac can set
   const macDisplay = { id: 'display-audio', name: 'Desk display', direction: 'output', default: false, volume: 100, muted: false, peak: 0, channels: 1, canControl: false };
+  // a conference microphone on macOS with a mute but no volume: its mute works, it has no volume to set
+  const macMic = { id: 'conference-mic', name: 'Conference microphone', direction: 'input', default: false, volume: 100, muted: false, peak: 0, channels: 1, canControl: true, hasVolume: false };
   const basicDeckAudio = () => !['windows', 'macos'].includes(window.__demoOs || 'windows') && !window.__demoPulse;
+  // every device the agent lists: on macOS also the display and the conference microphone, so state, the device and
+  // default commands, push-to-talk, the bulk mutes and "Unmute microphones" all see the same ones
+  const deckDevices = () => macDeckAudio() ? [...deck.audio.devices, macDisplay, macMic] : deck.audio.devices;
   // AudioEqualizer: a ten-band equalizer on the computer's PipeWire; elsewhere the agent only says it is unavailable
   const eq = { enabled: !!window.__demoEqOn, freqs: [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000], gains: new Array(10).fill(0) };
   const equalizerState = () => (window.__demoOs || 'windows') === 'linux'
     ? { available: true, enabled: eq.enabled, error: null, freqs: eq.freqs, gains: eq.gains, limit: 12 }
     : { available: false, enabled: false, error: 'The equalizer is available on Linux only', freqs: eq.freqs, gains: eq.gains, limit: 12 };
-  // SonarMixer: SteelSeries Sonar on the computer. Made-up mixer in Classic mode with Aux turned off in Sonar, so the
-  // widget's hiding shows; __demoSonar = 'stream' shows Streamer mode, 'offline' a Sonar that is not running. The demo
-  // treats the opt-in as on unless the settings turn it off, so the widget has data as soon as it is added.
-  const sonarCh = (on = {}) => ['master', 'game', 'chat', 'media', 'aux', 'mic'].map((id, i) => ({ id, volume: [80, 100, 72, 30, 100, 65][i], muted: false, on: on[id] !== false }));
-  const sonar = { mode: 'classic', channels: sonarCh({ aux: false }), streaming: sonarCh({ game: false, aux: false }), monitoring: sonarCh({ aux: false }), chatMix: 0 };
-  const sonarShown = (c) => c.controls?.sonar !== false && shownWidgets(c).some((w) => w.type === 'sonar-mixer');
-  const sonarControl = (c) => c.controls?.sonar !== false && shownWidgets(c).some((w) => w.type === 'sonar-mixer' && w.options?.control === true);
-  const sonarState = (c) => {
-    if (c.controls?.sonar === false) return { status: 'off', channels: [], streaming: [], monitoring: [] };
-    if (!sonarShown(c)) return { status: 'idle', channels: [], streaming: [], monitoring: [] };
-    if (window.__demoSonar === 'offline') return { status: 'offline', error: 'SteelSeries GG is not running', channels: [], streaming: [], monitoring: [] };
-    const mode = window.__demoSonar === 'stream' ? 'stream' : sonar.mode;
-    return { status: 'ok', error: null, mode, channels: mode === 'classic' ? sonar.channels : [], streaming: mode === 'stream' ? sonar.streaming : [],
-      monitoring: mode === 'stream' ? sonar.monitoring : [], chatMix: sonar.chatMix, chatMixState: 'enabled' }; // ChatMix works in both modes (checked on Sonar)
-  };
   async function deckState() {
     const c = await config(), controls = c.controls || {};
     // the output device follows the computer's volume, and the first player is the one in /api/state
@@ -726,8 +719,7 @@
     const deckAudio = window.__demoPulse === 'down' ? { available: false, error: 'The sound server did not answer (pactl)', devices: [], sessions: [] }
       : portable ? { ...deck.audio, sessions: [], devices: [{ id: 'default', name: 'System output', direction: 'output',
         default: true, volume: audio.volume, muted: audio.muted, peak: 0, channels: 1, canControl: true }] }
-      : macDeckAudio() ? { ...deck.audio, sessions: [], devices: [...deck.audio.devices.map(d => ({ ...d, peak: 0, channels: 1, channelVolumes: null })),
-        { ...macDisplay }] }
+      : macDeckAudio() ? { ...deck.audio, sessions: [], devices: deckDevices().map(d => ({ ...d, peak: 0, channels: 1, channelVolumes: null })) }
       : deck.audio;
     const platform = window.__demoOs || deck.platform;
     const canRouteApplications = platform === 'windows' || (platform === 'linux' && !!window.__demoPulse && deckAudio.available);
@@ -737,17 +729,20 @@
         available: !/^(app|project|shortcut|focus)$/.test(a.kind) || c.shortcuts.some((x) => x.id === a.target) })),
       shortcuts: (c.shortcuts || []).map((x) => ({ id: x.id, name: x.label, kind: { 'builtin:keys': 'keys', 'builtin:text': 'text', 'builtin:macro': 'macro' }[x.cmd] || (String(x.cmd).startsWith('builtin:') ? 'shortcut' : 'app'), state: null, available: true })),
       profiles: (controls.profiles || []).map((x) => ({ id: x.id, name: x.label, kind: 'profile', state: null, available: true })),
-      micsToUnmute: portable ? 0 : deck.audio.devices.filter((d) => d.direction === 'input' && deckReopen.has(d.id)).length,
-      equalizer: equalizerState(), sonar: sonarState(c) };
+      micsToUnmute: portable ? 0 : deckDevices().filter((d) => d.direction === 'input' && deckReopen.has(d.id)).length,
+      equalizer: equalizerState() };
   }
   const deckLeases = new Map();
+  // MicrophoneLeases: one original mute state per microphone, put back when its last hold ends, so overlapping holds
+  // on the same microphone don't take each other's opening for the state to go back to
+  const deckHeld = new Map();
   // ControlDeck._micsToReopen (#645): the microphones panic or "Mics off" closed while they were open; a held
   // push-to-talk key's own opening does not count, like MicrophoneLeases.AbandonAll's originals
   const deckReopen = new Set();
   const closeMics = () => {
-    const held = new Map([...deckLeases.values()].map((l) => [l.mic.id, l.muted]));
-    deckLeases.clear();
-    deck.audio.devices.filter((d) => d.direction === 'input').forEach((d) => {
+    const held = new Map([...deckHeld].map(([id, h]) => [id, h.muted]));
+    deckLeases.clear(); deckHeld.clear();
+    deckDevices().filter((d) => d.direction === 'input' && d.canControl !== false).forEach((d) => {
       if (!(held.has(d.id) ? held.get(d.id) : d.muted)) deckReopen.add(d.id);
       d.muted = true;
     });
@@ -840,9 +835,10 @@
       const portable = basicDeckAudio();
       const item = portable ? (kind === 'device' && id === 'default' && op !== 'left' && op !== 'right' ? deck.audio.devices[0] : null)
         // MacDeckAudio: devices only, and no channel volumes
-        : macDeckAudio() ? (kind === 'device' && op !== 'left' && op !== 'right' ? deck.audio.devices.find(x => x.id === id && x.canControl) : null)
+        : macDeckAudio() ? (kind === 'device' && op !== 'left' && op !== 'right' ? deckDevices().find(x => x.id === id && x.canControl) : null)
         : (kind === 'device' ? deck.audio.devices : deck.audio.sessions).find(x => x.id === id);
       if (!item) return { ok: false, error: 'Device unavailable' };
+      if (value != null && item.hasVolume === false) return { ok: false, error: 'Device unavailable' };
       if (value != null) {
         if(kind==='device' && (op==='left'||op==='right'))item.channelVolumes[op==='left'?0:1]=value;
         else item.volume = Math.max(0, Math.min(100, value));
@@ -850,7 +846,7 @@
       if (q.has('muted')) { item.muted = q.get('muted') === 'true'; if (kind === 'device') deckReopen.delete(item.id); }
       if (item === deck.audio.devices[0]) Object.assign(audio, { volume: item.volume, muted: item.muted });
     } else if (kind === 'default') {
-      const devices = macDeckAudio() ? [...deck.audio.devices, macDisplay] : deck.audio.devices;
+      const devices = deckDevices();
       const item = devices.find(d => d.id === id); if (!item) return { ok: false, error: 'Device unavailable' };
       const roles=op==='media'?[1]:op==='communications'?[2]:op==='console'?[0]:[0,1,2];
       for(const role of roles)deck.audio.defaults[item.direction+':'+role]=id;
@@ -864,18 +860,24 @@
       if (op === 'repeat') item.repeat = ['None', 'Track', 'List'][value];
     } else if (kind === 'ptt') {
       if (op === 'begin') {
-        const mic = deck.audio.devices.find(d => d.id === id && d.direction === 'input'); if (!mic) return { ok: false, error: 'No microphone' };
-        const lease = 'demo-' + Math.random(); deckLeases.set(lease, { mic, muted: mic.muted }); mic.muted = false;
+        const mic = deckDevices().find(d => d.id === id && d.direction === 'input' && d.canControl !== false); if (!mic) return { ok: false, error: 'No microphone' };
+        const lease = 'demo-' + Math.random(); deckLeases.set(lease, { mic });
+        const held = deckHeld.get(mic.id); if (held) held.count++; else deckHeld.set(mic.id, { muted: mic.muted, count: 1 });
+        mic.muted = false;
         return { ok: true, lease };
       }
       const lease = deckLeases.get(q.get('lease')); if (!lease) return { ok: false, error: 'Expired lease' };
-      if (op === 'end') { lease.mic.muted = lease.muted; deckLeases.delete(q.get('lease')); }
+      if (op === 'end') {
+        deckLeases.delete(q.get('lease'));
+        const held = deckHeld.get(lease.mic.id);
+        if (held && --held.count === 0) { lease.mic.muted = held.muted; deckHeld.delete(lease.mic.id); }
+      }
     } else if (kind === 'duck') deck.ducking = op !== 'off';
     else if (kind === 'brightness') deck.monitors[0].brightness = Math.max(0, Math.min(100, value));
-    else if (kind === 'panic') { closeMics(); deck.audio.devices.forEach(d => d.muted = true); audio.muted = true; }
+    else if (kind === 'panic') { closeMics(); deckDevices().filter(d => d.canControl !== false).forEach(d => d.muted = true); audio.muted = true; }
     else if (kind === 'mics-on') {
       // ControlDeck.MicsOn: only the microphones panic or "Mics off" closed
-      const mics = deck.audio.devices.filter((d) => d.direction === 'input' && deckReopen.has(d.id));
+      const mics = deckDevices().filter((d) => d.direction === 'input' && deckReopen.has(d.id));
       if (!mics.length || basicDeckAudio()) return { ok: false, error: 'No microphone muted by PhoneBox to unmute', mics: 'none' };
       mics.forEach((d) => { d.muted = false; deckReopen.delete(d.id); });
       return { ok: true, mics: 'unmuted' };
@@ -919,115 +921,12 @@
       else if (op === 'band' && +id >= 0 && +id < eq.gains.length && value != null && Math.abs(value) <= 120) eq.gains[+id] = halfEven(value / 5) * 0.5;
       else return { ok: false, error: 'Unknown equalizer action' };
     }
-    else if (kind === 'sonar') {
-      // like SonarMixer.Route: "{mix}/{channel}" in the mode Sonar is in, volume 0-100, ChatMix -100-100
-      if (!sonarControl(c)) return { ok: false, error: "Allow changing Sonar from the phone in the Sonar Mixer widget's settings first" };
-      const st = sonarState(c); if (st.status !== 'ok') return { ok: false, error: 'Sonar is offline' };
-      if (op === 'chatmix') { if (st.chatMix == null || value == null || Math.abs(value) > 100) return { ok: false, error: 'This Sonar control is unavailable' }; sonar.chatMix = value; return { ok: true }; }
-      const [mix, ch] = (id || '').split('/');
-      const list = mix === 'classic' && st.mode === 'classic' ? sonar.channels : (mix === 'streaming' || mix === 'monitoring') && st.mode === 'stream' ? sonar[mix] : null;
-      const row = list?.find((x) => x.id === ch); if (!row) return { ok: false, error: 'This Sonar control is unavailable' };
-      if (op === 'volume' && value != null && value >= 0 && value <= 100) row.volume = value;
-      else if (op === 'mute' && q.has('muted')) row.muted = q.get('muted') === 'true';
-      else return { ok: false, error: 'This Sonar control is unavailable' };
-    }
     else if (kind === 'power-arm' || kind === 'power') return { ok: false, error: 'Power controls are disabled in desktop settings' };
     else if (!['desktop', 'lock', 'monitor-off'].includes(kind)) return { ok: false, error: 'Unknown control' };
     return { ok: true };
   }
 
-  // This fork's widgets (ExtraWidgets.cs): made-up answers in the agent's shapes. Game performance shows a game at about
-  // 140 fps (__demoGamePerf = 'off', 'denied', 'nogame' shows those states); Display modes two displays, the second
-  // without HDR; Speed test runs for about six seconds; Twitch a connected account with three live channels. The
-  // settings cards' PresentMon switch and Twitch connection are kept in memory.
-  const xd = {
-    displays: [{ id: '\\\\.\\DISPLAY1', name: 'LG ULTRAGEAR', primary: true, hz: 144, rates: [60, 100, 120, 144], hdr: false },
-      { id: '\\\\.\\DISPLAY2', name: 'DELL U2720Q', primary: false, hz: 60, rates: [30, 60], hdr: null }],
-    nightLight: false,
-    speed: { history: [
-      { at: Date.now() - 86_400_000, downMbps: 482.3, upMbps: 41.9, pingMs: 11.2, jitterMs: 1.8 },
-      { at: Date.now() - 3_600_000, downMbps: 511.7, upMbps: 43.4, pingMs: 9.8, jitterMs: 1.1 }], startedAt: 0 },
-    presentMon: { enabled: true, path: '' },
-    twitch: { clientId: 'abcdefghijklmnopqrstuvwxyz0123', connected: true, login: 'deskpanel', displayName: 'DeskPanel', pending: null },
-  };
-  const xWidgets = async (type, option) => shownWidgets(await config()).filter((w) => w.type === type && (!option || w.options?.[option] === true));
-  async function extrasDemo(method, path, q, body) {
-    if (path === '/api/gameperf') {
-      const forced = window.__demoGamePerf;
-      if (forced) return json({ status: forced, error: null, app: null, fps: null, low1: null, frameMs: null, history: [] });
-      const t = Date.now() / 1000, fps = (s) => Math.round((141 + 9 * Math.sin(s / 7) + 4 * Math.sin(s * 1.3)) * 10) / 10;
-      const now = fps(t);
-      return json({ status: 'ok', error: null, app: 'Starfall', fps: now, low1: Math.round(now * 0.71 * 10) / 10, frameMs: Math.round(100000 / now) / 100,
-        history: Array.from({ length: 60 }, (_, i) => fps(t - 59 + i)) });
-    }
-    if (path === '/api/display-modes') return json({ status: 'ok', displays: xd.displays, nightLight: xd.nightLight, control: (await xWidgets('display-modes', 'control')).length > 0 });
-    if (path === '/api/display-modes/set' && method === 'POST') {
-      if (!(await xWidgets('display-modes', 'control')).length) return json({ ok: false, error: "Allow changes from the phone in the Display modes widget's settings first" });
-      const what = q.get('what'), value = Number(q.get('value')), d = xd.displays.find((x) => x.id === q.get('display'));
-      if (what === 'nightlight' && (value === 0 || value === 1)) xd.nightLight = value === 1;
-      else if (what === 'hdr' && d && d.hdr != null && (value === 0 || value === 1)) d.hdr = value === 1;
-      else if (what === 'hz' && d && d.rates.includes(value)) d.hz = value;
-      else return json({ ok: false, error: 'Unknown change' });
-      return json({ ok: true });
-    }
-    if (path === '/api/speedtest' || path === '/api/speedtest/run') {
-      const allowed = (await xWidgets('speedtest')).length > 0, sp = xd.speed;
-      if (path.endsWith('/run') && method === 'POST') {
-        if (!allowed) return json({ ok: false, error: 'Add a Speed test widget to an enabled page first' });
-        if (!sp.startedAt) sp.startedAt = Date.now();
-        return json({ ok: true });
-      }
-      let running = false, phase = null, progress = 0, liveMbps = null;
-      if (sp.startedAt) {
-        const e = (Date.now() - sp.startedAt) / 1000;
-        if (e >= 6) { sp.history.push({ at: Date.now(), downMbps: 497.4, upMbps: 42.8, pingMs: 10.4, jitterMs: 1.4 }); sp.history = sp.history.slice(-30); sp.startedAt = 0; }
-        else {
-          running = true;
-          [phase, progress] = e < 1 ? ['ping', e] : e < 3.5 ? ['down', (e - 1) / 2.5] : ['up', (e - 3.5) / 2.5];
-          liveMbps = phase === 'down' ? 380 + 110 * progress : phase === 'up' ? 30 + 12 * progress : null;
-        }
-      }
-      return json({ running, phase, progress, liveMbps, error: null, history: sp.history, allowed });
-    }
-    if (path === '/api/twitch') {
-      const tw = xd.twitch, canOpen = (await xWidgets('twitch', 'open')).length > 0;
-      if (!tw.connected) return json({ status: 'off', error: null, me: null, live: [], updated: null, canOpen });
-      const ago = (m) => Date.now() - m * 60_000;
-      return json({ status: 'ok', error: null, canOpen, updated: Date.now() - 20_000,
-        me: { login: tw.login, name: tw.displayName, live: false, viewers: null, startedAt: null, title: null, game: null, followers: 1284 },
-        live: [
-          { login: 'pixelharbor', name: 'PixelHarbor', game: 'Factory Builder', title: 'Megabase day 41', viewers: 18450, startedAt: ago(214) },
-          { login: 'quietspeedrun', name: 'QuietSpeedrun', game: 'Platformer Classics', title: 'Any% attempts', viewers: 2310, startedAt: ago(58) },
-          { login: 'lofi_desk', name: 'lofi_desk', game: 'Music', title: 'beats to code to', viewers: 412, startedAt: ago(1290) }] });
-    }
-    if (path === '/api/twitch/open' && method === 'POST')
-      return json((await xWidgets('twitch', 'open')).length ? { ok: true } : { ok: false, error: "Allow opening channels in the Twitch widget's settings first" });
-    if (path === '/api/extras/presentmon') {
-      if (method === 'POST') { const b = parse(body) || {}; xd.presentMon = { enabled: b.enabled === true, path: String(b.path || '').trim() }; }
-      return json({ ok: true, enabled: xd.presentMon.enabled, path: xd.presentMon.path, found: 'C:\\Users\\you\\AppData\\Local\\PhoneBox\\tools\\PresentMon-2.3.0-x64.exe', windows: true });
-    }
-    const twStatus = () => json({ clientId: xd.twitch.clientId, connected: xd.twitch.connected, login: xd.twitch.connected ? xd.twitch.login : null,
-      displayName: xd.twitch.connected ? xd.twitch.displayName : null, pending: xd.twitch.pending, error: null });
-    if (path === '/api/twitch/status') return twStatus();
-    if (path === '/api/twitch/client' && method === 'POST') {
-      const id = String((parse(body) || {}).clientId || '').trim();
-      if (id && !/^[a-z0-9]{1,64}$/.test(id)) return json({ error: 'A Twitch client ID has only lower-case letters and digits' }, 400);
-      if (id !== xd.twitch.clientId) xd.twitch = { ...xd.twitch, clientId: id || null, connected: false, pending: null };
-      return json({ ok: true });
-    }
-    if (path === '/api/twitch/connect' && method === 'POST') {
-      if (!xd.twitch.clientId) return json({ error: "Save your Twitch application's client ID first" }, 400);
-      xd.twitch.pending = { userCode: 'ABCD-EFGH', uri: 'https://www.twitch.tv/activate', expiresAt: Date.now() + 1_800_000 };
-      setTimeout(() => { xd.twitch = { ...xd.twitch, connected: true, pending: null }; }, 4000); // the demo "enters" the code
-      return twStatus();
-    }
-    if (path === '/api/twitch/disconnect' && method === 'POST') { xd.twitch = { ...xd.twitch, connected: false, pending: null }; return twStatus(); }
-    return null;
-  }
-
   async function handle(method, path, q, body, headers) {
-    const extra = await extrasDemo(method, path, q, body);
-    if (extra) return extra;
     if (path === '/api/controls/obs') return json(deckObsState());
     // Settings › Calendars › Add a calendar of this Mac: two made-up calendars on the macOS demo
     if (path === '/api/calendars/mac' && method === 'POST') return json((window.__demoOs || 'windows') === 'macos'
@@ -1095,7 +994,7 @@
     if (path === '/api/controls/spotify/connect') return json({ error: 'Spotify sign-in needs the installed computer agent' }, 400);
     if (path === '/api/controls/spotify/disconnect') return json({ ok: true });
     if (path === '/api/controls/capture') return json({ id: 'profile-' + Date.now().toString(36), label: 'Captured preview profile',
-      levels: [...deck.audio.devices.map((d) => ({ kind: 'device', id: d.id, volume: d.volume, muted: d.muted })), ...deck.audio.sessions.map((d) => ({ kind: 'session', id: d.id, volume: d.volume, muted: d.muted }))],
+      levels: [...deckDevices().filter((d) => d.canControl !== false).map((d) => ({ kind: 'device', id: d.id, volume: d.volume, muted: d.muted })), ...(basicDeckAudio() || macDeckAudio() ? [] : deck.audio.sessions).map((d) => ({ kind: 'session', id: d.id, volume: d.volume, muted: d.muted }))],
       actions: [], output: null, input: null, defaults: { ...deck.audio.defaults } });
     if (path.startsWith('/api/controls/task-output/')) return new Response(actionState[decodeURIComponent(path.split('/').pop())] ? '> made-up output: the demo runs no commands\n' : '', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     if (path === '/api/controls/state') return json(await deckState());
@@ -1787,7 +1686,9 @@
     }
     // spectrum bars and Custom HTML with spectrum enabled: like the agent, frames only for a widget on an enabled page; a made-up beat with a bass kick here
     if (path === '/api/spectrum') {
-      const shown = shownWidgets(await config()).some((w) => w.type === 'spectrum' || (w.type === 'html' && w.options?.spectrum === true));
+      // and a Pet's screen face that reacts to sound (not a PNG character): SpectrumAnalyzer.Shown()
+      const singingPet = (w) => w.type === 'pet' && w.options?.look === 'screen' && w.options?.reactMusic !== false && !String(w.options?.sprites || '').trim();
+      const shown = shownWidgets(await config()).some((w) => w.type === 'spectrum' || (w.type === 'html' && w.options?.spectrum === true) || singingPet(w));
       const s = Date.now() / 1000, kick = Math.max(0, Math.cos(s * Math.PI * 2 * 2)) ** 6;
       const b = shown ? Array.from({ length: 48 }, (_, i) => Math.round(Math.max(0, Math.min(100,
         78 - i * 0.7 + (i < 8 ? kick * 22 : 0) + 14 * Math.sin(s * (2.1 + i * 0.37) + i) + 6 * Math.sin(s * 9.7 + i * 1.3))))) : null;
@@ -2067,6 +1968,7 @@
     if (path === '/api/workbuddy/hook') return json({ installed: false, path: '~/.workbuddy/settings.json' });
     // the Pet widget's own Claude Code hook (Settings › AI), off until installed
     if (path === '/api/pet/hook') return json({ installed: false, path: '' });
+    if (path === '/api/antigravity/hook') return json({ installed: false, path: '~/.gemini/config/hooks.json' });
     if (path === '/api/codex/mcp/copy' && method === 'POST') return new Response(null, { status: 204 });
     if (path === '/api/codex/mcp/registration' || path === '/api/codex/mcp/registration/status') {
       if (path.endsWith('/registration') && (method === 'POST' || method === 'DELETE')) store.set('pb-demo-codex-mcp', method === 'POST');
