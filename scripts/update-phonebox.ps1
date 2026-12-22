@@ -162,7 +162,7 @@ if ($behind -gt 0) {
         }
         if (-not $conflicts.Count) {
             if ((Invoke-Logged git @('-C', $root, 'commit', '--no-edit')) -ne 0) { Stop-Update 2 'Conflicts were resolved automatically, but the merge commit failed; check git status.' -notify }
-            Write-Log 'Every conflict was resolved automatically (README counts, rerere and/or the fork's inserted lines); merge committed.' 'WARN'
+            Write-Log 'Every conflict was resolved automatically (README counts, rerere and/or the fork''s inserted lines); merge committed.' 'WARN'
             if ((Invoke-Logged python @((Join-Path $root 'tools\check-release.py'))) -ne 0) { Write-Log 'tools\check-release.py failed after the automatic resolution; check it.' 'WARN' }
         }
     }
