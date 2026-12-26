@@ -1,5 +1,7 @@
-import { $, API, BROWSER, D, degText, pcDeg, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
+import { $, API, BROWSER, D, setText, degText, pcDeg, cpuModel, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, online, wakeComputer, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
 import { W } from '../registry.js';
+import { batteryStep, batteryTime } from './battery-pace.js';
+import { bindCpuDetails } from './basic.js';
 import { canKillAnywhere, dialEl, emptyHider, every } from './helpers.js';
 import { sameOriginFrame } from '../browser.js';
 import { FRAME_GRACE, spectrumShown, watchSpectrum } from './spectrum.js';
@@ -9,7 +11,8 @@ import { FRAME_GRACE, spectrumShown, watchSpectrum } from './spectrum.js';
 // the panel's data through window.phonebox: phonebox.on('state' | 'push' | 'weather' | 'work' | 'quotas', fn), plus
 // phonebox.on('spectrum', fn) when the widget's "Receive the audio spectrum" option is on (at about 15 fps, only while
 // on screen), phonebox.data, and may ask for phonebox.run(shortcutId), phonebox.run(shortcutId, number) (for a key whose settings
-// give a value range, #677) or phonebox.goto(page). A touch inside the frame tells the panel, at most once a second, so
+// give a value range, #677) or phonebox.goto(page). phonebox.on('online', fn) tells whether the computer answers, and
+// phonebox.wake() does what the panel's Wake button does when the widget may (#1511, off by default). A touch inside the frame tells the panel, at most once a second, so
 // the idle return counts it (#1015); the panel's own touch listeners never see it. For the same reason a sideways swipe
 // inside the frame never reaches the pager, so the prelude tells the panel of a quick one, which turns the page as a
 // swipe on the pager would when the widget's "A sideways swipe turns the page" is on (off by default, #1418, so a page
@@ -28,13 +31,14 @@ import { FRAME_GRACE, spectrumShown, watchSpectrum } from './spectrum.js';
 export const VALUE_GAP = 300;
 export const HTML_PRELUDE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><style>:root{color-scheme:dark}html,body{margin:0;height:100%;background:transparent;color:#eef2f6;font-family:Roboto,"Segoe UI",system-ui,sans-serif;overflow:hidden}</style>
-<script>(function(){var subs={},data={},vals=Object.create(null),last=0,post=function(m){m.frame='__PB_FRAME__';parent.postMessage(m,'*')};window.phonebox={data:data,
+<script>(function(){var subs={},data={},pushBase=null,vals=Object.create(null),last=0,post=function(m){m.frame='__PB_FRAME__';parent.postMessage(m,'*')};window.phonebox={data:data,
 on:function(k,f){(subs[k]=subs[k]||[]).push(f);if(data[k]!==undefined)try{f(data[k])}catch(e){console.error(e)}},
 run:function(id,v){id=String(id);if(v===undefined||v===null)return post({phonebox:'run',id:id});v=Number(v);if(!isFinite(v))return;
 var now=performance.now(),q=vals[id]||(vals[id]={at:-1e9});q.v=v;q.asked=last=Math.max(performance.timeOrigin+now,last+0.001);if(q.timer)return;var wait=q.at+${VALUE_GAP}-now;
 if(wait<=0){q.at=now;return post({phonebox:'run',id:id,value:v,asked:q.asked})}
 q.timer=setTimeout(function(){q.timer=0;q.at=performance.now();post({phonebox:'run',id:id,value:q.v,asked:q.asked})},wait)},
 goto:function(p){parent.postMessage({phonebox:'goto',page:p},'*')},
+wake:function(){post({phonebox:'wake'})},
 attention:function(on){asking=on===true;post({phonebox:'attention',on:asking})}};var asking=false;
 var touched=-1e9,touch=function(){var now=performance.now();if(now-touched<1000)return;touched=now;post({phonebox:'touch'})};
 addEventListener('pointerdown',touch,{capture:true,passive:true});addEventListener('touchstart',touch,{capture:true,passive:true});
@@ -48,11 +52,37 @@ addEventListener('touchcancel',function(){sw=null},{capture:true,passive:true});
 addEventListener('touchend',function(e){var s=sw,t=Date.now();sw=null;if(!s||e.changedTouches.length!==1)return;var dx=e.changedTouches[0].screenX-s.x,dy=e.changedTouches[0].screenY-s.y;
 after(e,function(no){if(!no&&!s.no&&t-s.t<700&&Math.abs(dx)>=40&&Math.abs(dx)>Math.abs(dy)*1.3)post({phonebox:'swipe',dir:dx<0?1:-1})})},{capture:true,passive:true});
 addEventListener('pagehide',function(){if(asking){asking=false;post({phonebox:'attention',on:false})}for(var id in vals){var q=vals[id];if(q.timer){clearTimeout(q.timer);q.timer=0;post({phonebox:'run',id:id,value:q.v,asked:q.asked})}}});
-addEventListener('message',function(e){var m=e.data;if(e.source!==parent||!m||m.phonebox!=='data')return;data[m.kind]=m.value;(subs[m.kind]||[]).forEach(function(f){try{f(m.value)}catch(err){console.error(err)}})});})();<\/script>`;
+addEventListener('message',function(e){var m=e.data;if(e.source!==parent||!m||m.phonebox!=='data')return;
+if(m.kind==='push'){
+// The public map is mutable; the baseline must not share any of its objects or the message's objects.
+// Push values are JSON trees. Preserve -0 and overflowed numbers even on older WebViews.
+var copy=function clone(v){if(!v||typeof v!=='object')return v;
+if(Array.isArray(v))return v.map(clone);
+var out={};Object.keys(v).forEach(function(k){Object.defineProperty(out,k,{value:clone(v[k]),enumerable:true,writable:true,configurable:true})});return out};
+if(!pushBase&&(m.delta||m.unchanged))return;
+if(m.delta){var d=m.delta;
+if(d.item===null)delete pushBase[d.key];else Object.defineProperty(pushBase,d.key,{value:copy(d.item),enumerable:true,writable:true,configurable:true})}
+else if(!m.unchanged)pushBase=copy(m.value);
+data.push=copy(pushBase)}
+else data[m.kind]=m.value;
+var value=data[m.kind];(subs[m.kind]||[]).forEach(function(f){try{f(value)}catch(err){console.error(err)}})});
+post({phonebox:'ready'});})();<\/script>`;
 export const HTML_KINDS = ['state', 'push', 'weather', 'work', 'quotas'];
 // About 15 frames a second (~66.7 ms on the 30 fps live stream, with a few ms for timer jitter) so custom pages do not
 // get flooded at 30 fps while staying smooth.
 export const HTML_SPECTRUM_GAP = 62;
+// phonebox.wake() counts only with a real tap in the widget, and the page's word is never enough. The browser tells the
+// panel of a tap anywhere (user activation, for 5 s, frames included). A tap on the panel itself is seen here too, one inside
+// a frame is not: so an activation without a tap of the panel's own in that time came from a frame. A tap on a Sleep key can't
+// let a page that hears "away" wake the computer again. A call waits for a finger still down (a hold-to-confirm becomes a tap
+// when it lifts) and for an earlier tap on the panel (the swipe to this page) to grow old. Without the API nothing is woken.
+// The activation doesn't say which frame, so the widget's own touch message must be there too: a page's timer isn't answered
+// because another widget was tapped. By itself that message proves nothing, a page could send it.
+const HTML_WAKE_WAIT_MS = 6000, PANEL_TAP_MS = 5500, HTML_WAKE_TOUCH_MS = 15000;
+let panelTap = -Infinity;
+for (const type of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'])
+  document.addEventListener(type, (e) => { if (e.isTrusted) panelTap = performance.now(); }, { capture: true, passive: true });
+const frameTapped = () => navigator.userActivation?.isActive === true && performance.now() - panelTap > PANEL_TAP_MS;
 
 const httpUrl = (v) => (typeof v === 'string' && /^https?:\/\/[^\s]+$/i.test(v.trim()) ? v.trim() : '');
 
@@ -143,7 +173,43 @@ W.html = {
     // Share Spectrum bars' capture keep-alive and visibility check so a Custom HTML widget counts only while on screen.
     const unwatchSpectrum = wantsSpectrum ? watchSpectrum(box, page) : null;
     let loaded = false, lastSpecSent = -Infinity, lastSpecAt = null;
-    const send = (kind) => { if (D[kind] != null) try { frame.contentWindow?.postMessage({ phonebox: 'data', kind, value: D[kind] }, '*'); } catch (_) {} };
+    let lastPush = null, lastOnline = null, wakeTimer = 0, touchedAt = -Infinity;
+    const wake = (until) => {
+      clearTimeout(wakeTimer);
+      if (gone || pages[curPage] !== page) return;
+      if (frameTapped() && performance.now() - touchedAt < HTML_WAKE_TOUCH_MS) wakeComputer();
+      else if (performance.now() < until) wakeTimer = setTimeout(wake, 100, until);
+    };
+    const sendOnline = () => {
+      if (online == null || online === lastOnline || !frame.contentWindow) return;
+      frame.contentWindow.postMessage({ phonebox: 'data', kind: 'online', value: online }, '*');
+      if (loaded) lastOnline = online;
+    };
+    const send = (kind) => {
+      if (D[kind] == null) return;
+      try {
+        if (kind !== 'push') { frame.contentWindow?.postMessage({ phonebox: 'data', kind, value: D[kind] }, '*'); return; }
+        if (!frame.contentWindow) return;
+        // Scripts can listen before the frame's images finish loading. Do not retain a baseline
+        // until load: a full snapshot repairs anything sent before the listener existed.
+        if (!loaded) { frame.contentWindow.postMessage({ phonebox: 'data', kind, value: D.push }, '*'); return; }
+        // Push events replace individual items in place. Remember the references, not their (possibly large)
+        // data. A single changed/deleted item needs only that item; a reload or multi-key catch-up gets a snapshot.
+        const next = new Map(Object.entries(D.push));
+        let delta = null, changes = 0;
+        if (lastPush) {
+          for (const [key, item] of next) if (lastPush.get(key) !== item) { delta = { key, item }; changes++; }
+          for (const key of lastPush.keys()) if (!next.has(key)) { delta = { key, item: null }; changes++; }
+          if (changes === 0) {
+            frame.contentWindow.postMessage({ phonebox: 'data', kind, unchanged: true }, '*');
+            return;
+          }
+        }
+        const msg = changes === 1 ? { phonebox: 'data', kind, delta } : { phonebox: 'data', kind, value: D.push };
+        frame.contentWindow.postMessage(msg, '*');
+        lastPush = next;
+      } catch (_) {}
+    };
     const sendSpectrum = () => {
       if (!wantsSpectrum || !loaded || !D.spectrum || !spectrumShown(box, page)) return;
       if (D.spectrumAt == null || Date.now() - D.spectrumAt > FRAME_GRACE || D.spectrumAt === lastSpecAt) return;
@@ -155,6 +221,9 @@ W.html = {
     };
     frame.addEventListener('load', () => {
       loaded = true;
+      lastPush = null; // a new frame has no prior push data
+      lastOnline = null;
+      sendOnline();
       HTML_KINDS.forEach(send);
       sendSpectrum();
     });
@@ -163,6 +232,14 @@ W.html = {
       if (!e.data || (e.source !== frame.contentWindow && e.data.frame !== token)) return;
       const m = e.data;
       if (gone && !(m.phonebox === 'run' && 'value' in m)) return;
+      // The WindowProxy survives a reload. Seed the new listener before images finish loading.
+      // A ready message may itself arrive after load, so don't roll back the load flag.
+      if (m.phonebox === 'ready' && e.source === frame.contentWindow && m.frame === token && loaded) {
+        lastPush = null;
+        lastOnline = null;
+        send('push');
+        sendOnline();
+      }
       if (m.phonebox === 'run' && (cfg.shortcuts || []).some((s) => s.id === m.id)) {
         if (!('value' in m)) { haptic(); api('/run/' + encodeURIComponent(m.id), 'POST', 5000).catch(() => toast(t('panel.pcNoAnswer'), 'err')); }
         else if (typeof m.value === 'number' && Number.isFinite(m.value)) runValue(m.id, m.value, m.asked);
@@ -171,7 +248,8 @@ W.html = {
       // in a Smart Stack: show this card while its page asks (#1491); anywhere else the call does nothing
       if (m.phonebox === 'attention' && !gone) attention?.(m.on === true);
       // a touch inside the frame (#1015), at most one a second: only while this widget's page is the one on screen
-      if (m.phonebox === 'touch' && pages[curPage] === page) noteFrameTouch();
+      if (m.phonebox === 'touch' && pages[curPage] === page) { touchedAt = performance.now(); noteFrameTouch(); }
+      if (m.phonebox === 'wake' && o.wake === true) wake(performance.now() + HTML_WAKE_WAIT_MS);
       // a sideways swipe inside the frame, which the pager never sees: only with the widget's option on, and only from the
       // page on screen
       if (m.phonebox === 'swipe' && o.swipe === true && (m.dir === 1 || m.dir === -1) && pages[curPage] === page) frameSwipe(m.dir);
@@ -181,10 +259,10 @@ W.html = {
       needs: wantsSpectrum ? [...HTML_KINDS, 'spectrum'] : HTML_KINDS,
       update(kind) {
         if (kind === 'spectrum') sendSpectrum();
-        else if (HTML_KINDS.includes(kind)) send(kind);
+        else if (HTML_KINDS.includes(kind)) { if (kind === 'state') sendOnline(); send(kind); }
       },
       // a moment more for the value a removed frame sends as it unloads
-      destroy() { gone = true; unwatchSpectrum?.(); setTimeout(() => window.removeEventListener('message', onMsg), 1000); },
+      destroy() { gone = true; clearTimeout(wakeTimer); unwatchSpectrum?.(); setTimeout(() => window.removeEventListener('message', onMsg), 1000); },
     };
   },
 };
@@ -538,7 +616,7 @@ const dcFocus = {
     };
     const when = (ms) => {
       if (!ms) return '';
-      const d = new Date(ms), now = new Date();
+      const d = wallTime(ms), now = wallNow();
       const time = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
       return d.toDateString() === now.toDateString() ? time : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }) + ' ' + time;
     };
@@ -920,6 +998,14 @@ W['discord-bar'] = {
     let data = null, lastKey = '', busy = null;
     let share = null, shareBusy = false, shareWaiting = false, shareNext = 0;
     const rings = new Map();
+    let overflowMenu = null, syncMore = () => {};
+    const closeMore = () => {
+      if (!overflowMenu) return;
+      const menu = overflowMenu; overflowMenu = null;
+      menu.close(); menu.remove();
+    };
+    const sizeObserver = new ResizeObserver(() => syncMore());
+    sizeObserver.observe(box);
     const load = async () => { try { data = await api('/discord'); } catch (_) {} };
     const loadShare = async () => {
       shareWaiting = true;
@@ -935,7 +1021,7 @@ W['discord-bar'] = {
     };
     // after a rebuild (a rotation, a settings save) a late answer must not reflow the old page
     let destroyed = false;
-    const hide = (v) => { if (!destroyed && box.hidden !== v) { box.hidden = v; reflow?.(); } };
+    const hide = (v) => { if (!destroyed && box.hidden !== v) { if (v) closeMore(); box.hidden = v; reflow?.(); } };
     // It hides only on a page grid that can give its rows away (a Smart Stack card has no reflow), never in the
     // settings' live preview, and only once the agent has answered, so it doesn't blink away while the page loads.
     const canHide = o.autoHide !== false && !!reflow && !PREVIEW;
@@ -965,6 +1051,7 @@ W['discord-bar'] = {
       box.replaceChildren(controls);
     };
     const render = (force = false) => {
+      if (destroyed) return;
       renderBackground();
       const s = data?.snapshot;
       if (!s?.channelId || !data.enabled || !s.connected) {
@@ -977,6 +1064,7 @@ W['discord-bar'] = {
         }
         lastKey = '';
         hide(false);
+        closeMore(); syncMore = () => {};
         box.replaceChildren(h('div', 'empty', !data ? t('w.loading') : !data.enabled ? t('w.discord.turnOn') : !s.connected ? (s.error || t('panel.connecting')) : t('w.discord.notInChannel')));
         return;
       }
@@ -989,6 +1077,7 @@ W['discord-bar'] = {
       const key = JSON.stringify([quiet, data.control, data.share, data.shareState, data.chatTab, data.chatUnread, busy, live, share?.name, shareBusy]);
       if (!force && key === lastKey) { for (const m of s.members) rings.get(m.id)?.classList.toggle('speaking', !!m.speaking); return; }
       lastKey = key;
+      closeMore();
       rings.clear();
       const btn = (kind) => {
         const { on, ic, label } = dcCall(kind, s);
@@ -1017,6 +1106,55 @@ W['discord-bar'] = {
         chatB.addEventListener('click', () => { haptic(); dcOpen('chat'); });
       }
       const btns = [btn('mute'), btn('deafen'), screen, chatB, btn('leave')].filter(Boolean);
+      const more = labelled(h('button', 'dcb-btn dcb-overflow', '⋯'), t('panel.showMore'));
+      more.hidden = true;
+      more.setAttribute('aria-haspopup', 'dialog');
+      const hidden = () => btns.filter(b => getComputedStyle(b).display === 'none');
+      syncMore = () => {
+        const actions = hidden();
+        if (overflowMenu && (more.hidden || !visible() || actions.some((b, i) => b !== overflowMenu.actions[i])
+            || actions.length !== overflowMenu.actions.length)) closeMore();
+        more.hidden = !actions.length;
+        more.classList.toggle('has-unread', actions.some(b => b.querySelector('.dcb-dot')));
+      };
+      more.onclick = () => {
+        const actions = hidden();
+        if (!actions.length) return;
+        closeMore();
+        // A modal makes the rest of the document inert, including time-limited prompt controls.
+        const prompts = ['approval', 'otherPcAsk'].map(id => document.getElementById(id)).filter(Boolean);
+        const promptVisible = () => prompts.some(el => !el.hidden);
+        if (promptVisible()) return;
+        const menu = h('dialog', 'dcb-menu');
+        menu.setAttribute('aria-label', t('panel.showMore'));
+        // The panel also handles Escape and arrow keys on document (overview and page navigation).
+        // While this modal has focus, those keys belong to the dialog instead.
+        menu.addEventListener('keydown', e => {
+          e.stopPropagation();
+          if (e.key === 'Escape') { e.preventDefault(); closeMore(); }
+        });
+        const close = labelled(h('button', 'dcb-menu-close', t('panel.close')), t('panel.close'));
+        close.onclick = closeMore;
+        for (const action of actions) {
+          const item = action.cloneNode(true);
+          item.onclick = () => { closeMore(); action.click(); };
+          menu.append(item);
+        }
+        menu.append(close);
+        menu.actions = actions;
+        const watch = new MutationObserver(() => {
+          if (overflowMenu === menu && promptVisible()) closeMore();
+        });
+        for (const el of prompts) watch.observe(el, { attributeFilter: ['hidden'] });
+        menu.addEventListener('close', () => {
+          watch.disconnect();
+          if (overflowMenu === menu) overflowMenu = null;
+          menu.remove();
+        });
+        overflowMenu = menu;
+        document.body.append(menu);
+        menu.showModal();
+      };
       // a member list scrolled by hand (tall bars) stays where it was when someone joins or leaves
       const scrolled = box.querySelector('.dcb-chips')?.scrollTop || 0;
       box.replaceChildren(h('div', 'dcb' + (live ? ' live' : ''),
@@ -1024,7 +1162,8 @@ W['discord-bar'] = {
           h('div', 'dcb-head', icon('volume-2', 'dcb-vi'), h('b', 'dcb-name', s.channelName || ''), live ? h('span', 'dcb-badge', t('w.discord.live')) : null, here?.guild ? h('span', 'dcb-guild', here.guild) : null),
           h('div', 'dcb-chips', ...chips),
           h('div', 'dcb-stack', ...stack, s.members.length > 5 ? h('span', 'dcb-av dcb-more', '+' + (s.members.length - 5)) : null)),
-        h('div', 'dcb-btns n' + btns.length, ...btns)));
+        h('div', 'dcb-btns n' + btns.length, ...btns.slice(0, -1), more, btns[btns.length - 1])));
+      syncMore();
       if (scrolled) { const list = box.querySelector('.dcb-chips'); if (list) list.scrollTop = scrolled; }
     };
     const visible = () => dcVisible(box, page);
@@ -1046,7 +1185,7 @@ W['discord-bar'] = {
       loadShare().then(() => render());
     };
     // 'fast' also counts down the grace period before hiding
-    return { update: (kind) => { if (destroyed) return; poll(); if (!callButtons) pollShare(); if (kind !== 'fast' || awaySince) render(); }, destroy: () => { destroyed = true; } };
+    return { update: (kind) => { if (destroyed) return; if (!visible()) closeMore(); poll(); if (!callButtons) pollShare(); if (kind !== 'fast' || awaySince) render(); }, destroy: () => { destroyed = true; sizeObserver.disconnect(); closeMore(); } };
   },
 };
 
@@ -1475,7 +1614,7 @@ W.discord = {
     };
     const when = (ms) => {
       if (!ms) return '';
-      const d = new Date(ms), now = new Date();
+      const d = wallTime(ms), now = wallNow();
       const time = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
       return d.toDateString() === now.toDateString() ? time : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }) + ' ' + time;
     };
@@ -1960,11 +2099,11 @@ function steamPortrait(friend) {
 function refreshSteamTimes(box) {
   box.querySelectorAll('.st-sub[data-last-logoff]').forEach((label) => {
     const lastLogoff = Number(label.dataset.lastLogoff);
-    if (lastLogoff > 0) label.textContent = t('w.steam.lastSeen', { time: shortDur(Date.now() - lastLogoff * 1000) });
+    if (lastLogoff > 0) label.textContent = t('w.steam.lastSeen', { time: shortDur(clockNow() - lastLogoff * 1000) });
   });
   box.querySelectorAll('.st-time[data-at]').forEach((label) => {
     const at = Number(label.dataset.at);
-    const age = Math.max(0, Date.now() - at);
+    const age = Math.max(0, clockNow() - at);
     label.textContent = age < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(age) });
   });
 }
@@ -2014,7 +2153,7 @@ W.steam = {
       else body.push(h('div', 'st-list', ...friends.map((f) => steamFriendRow(f,
         f.game ? t('w.steam.playing', { game: f.game })
           : f.state > 0 ? stateLabel(f.state)
-            : f.lastLogoff ? t('w.steam.lastSeen', { time: shortDur(Date.now() - f.lastLogoff * 1000) })
+            : f.lastLogoff ? t('w.steam.lastSeen', { time: shortDur(clockNow() - f.lastLogoff * 1000) })
               : Number.isInteger(f.state) ? stateLabel(f.state) : '?'))));
       box.replaceChildren(h('div', 'st-head', h('div', 'w-title', t('w.steam.title')),
         h('span', 'st-count', t('w.steam.onlineCount', { online: s.onlineCount || 0, total: s.totalFriends || 0 }))), ...body);
@@ -2048,7 +2187,7 @@ W['steam-activity'] = {
       const rows = events.map((e) => {
         const label = e.kind === 'playing' ? t('w.steam.activity.playing', { game: e.game || '' })
           : e.kind === 'offline' ? t('w.steam.activity.offline') : t('w.steam.activity.online');
-        const age = e.at ? Date.now() - e.at : 0;
+        const age = e.at ? clockNow() - e.at : 0;
         const time = h('small', 'st-time', age < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(age) }));
         if (e.at) time.dataset.at = String(e.at);
         return h('div', 'st-event', steamPortrait(e),
@@ -2113,7 +2252,7 @@ W.ha = {
       if (seenIds.size >= HA_MAX_ITEMS) break; // the cap counts usable rows, like the agent's
       seenIds.add(id);
       items.push({ id, name: String(it.name || '').trim(), icon: String(it.icon || '').trim(), showName: it.showName !== false, showIcon: it.showIcon !== false,
-        control: typeof it.control === 'boolean' ? it.control : o.control === true });
+        control: 'control' in it ? it.control === true : o.control === true }); // like the agent: not true or false is off
     }
     // like the agent: a non-empty "items" list is final, even when none of its rows is usable
     if (!listed.length) for (const id of String(o.entities || '').split(/[\s,;]+/).filter((x) => x.includes('.')).slice(0, HA_MAX_ITEMS)) items.push({ id, name: '', icon: '', showName: true, showIcon: true, control: o.control === true });
@@ -2363,6 +2502,9 @@ W.apps = {
   },
 };
 
+// A calendar's events in the time of day to show (wallTime), as `now` is there; an all-day event is a date already.
+const wallEvents = (cal) => (cal?.events || []).map((e) => (e.allDay ? e : { ...e, start: wallTime(e.start).getTime(), end: wallTime(e.end).getTime() }));
+
 // Upcoming events from the calendars set up in the agent (ICS feeds). Small: the current / next event; larger: a
 // list grouped by day, with the event that is happening now highlighted.
 W.agenda = {
@@ -2381,23 +2523,23 @@ W.agenda = {
       : `${tp('Now')} · ${hm(event.start)}`;
     const dayKey = (ms) => new Date(ms).toDateString();
     const dayName = (ms) => {
-      const d = new Date(ms), now = new Date();
+      const d = new Date(ms), now = wallNow();
       const diff = Math.round((new Date(d.toDateString()) - new Date(now.toDateString())) / 864e5);
       return diff === 0 ? t('time.today') : diff === 1 ? t('time.tomorrow') : d.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
     };
     const inMin = (ms) => {
-      const m = Math.round((ms - Date.now()) / 60000);
-      return m < 1 ? t('time.now') : m < 60 ? t('time.inDur', { dur: t('time.min', { m }) }) : m < 24 * 60 ? t('time.inDur', { dur: fmtDur(ms - Date.now()) }) : '';
+      const left = ms - wallNow().getTime(), m = Math.round(left / 60000);
+      return m < 1 ? t('time.now') : m < 60 ? t('time.inDur', { dur: t('time.min', { m }) }) : m < 24 * 60 ? t('time.inDur', { dur: fmtDur(left) }) : '';
     };
     const render = () => {
       const cal = D.calendar;
-      const now = Date.now();
+      const now = wallNow().getTime();
       const today = new Date(now);
       // Whole days follow the local calendar even when the clocks change, also where a day starts at 01:00 because
       // its midnight is skipped (Santiago): the end is built from the date, not moved on from today's start.
       const wholeDays = Math.floor(days);
       const until = new Date(today.getFullYear(), today.getMonth(), today.getDate() + wholeDays).getTime() + (days - wholeDays) * 864e5;
-      const list = (cal?.events || []).filter((e) => e.end > now && e.start < until && (!only.length || only.includes(e.calendar.toLowerCase())));
+      const list = wallEvents(cal).filter((e) => e.end > now && e.start < until && (!only.length || only.includes(e.calendar.toLowerCase())));
       hideWhenEmpty(!!cal?.updated && !list.length);
       const small = box.clientHeight < 110;
       const key = JSON.stringify([list.map((e) => e.start + e.title), Math.floor(now / 30000), small, box.clientHeight]);
@@ -2481,9 +2623,11 @@ W['meeting-status'] = W.onair;
 
 W.battery = {
   needs: ['tick'],
+  always: true, // the pace needs every change of the level, also while another page is open
   create(box) {
-    const dial = dialEl(), sub = h('div', 'g-sub');
-    box.append(dial, h('div', 'g-label', tp('PHONE')), sub);
+    const dial = dialEl(), sub = h('div', 'g-sub'), time = h('div', 'g-sub bat-time');
+    box.append(dial, h('div', 'g-label', tp('PHONE')), sub, time);
+    let pace = store.get('batpace', null);
     const load = every(20_000, () => {
       if (!bridge) { dial.set(0, '—'); sub.textContent = tp('Only on the phone'); return; }
       try {
@@ -2491,6 +2635,13 @@ W.battery = {
         box.style.setProperty('--q', b.plugged ? '#22c55e' : b.level <= 20 ? '#ef4444' : b.level <= 40 ? '#f59e0b' : '#84cc16');
         dial.set(b.level, b.level, '%');
         sub.replaceChildren(rich((b.plugged ? '⚡ ' + tp('Charging') : tp('On battery')) + (b.temp ? ' · ' + degText(b.temp) : '')));
+        const now = Date.now();
+        const next = Number.isFinite(b.level) ? batteryStep(pace, b, now) : null;
+        if (next !== pace) store.set('batpace', next);
+        pace = next;
+        const est = batteryTime(pace, now);
+        box.classList.toggle('bat-est', !!est);
+        setText(time, !est ? '' : est.kind === 'wait' ? t('w.battery.wait') : t('w.battery.' + est.kind, { dur: fmtDur(est.ms) }));
       } catch (_) {}
     });
     return { update: load };
@@ -2630,13 +2781,14 @@ W.quotaring = {
   needs: ['quotas', 'tick'],
   create(box, { o, at }) {
     const prov = o.provider || 'claude';
+    const baseProviderId = (id) => String(id || '').split('@')[0];
     const layoutOpt = ['single', 'dual', 'bars', 'auto'].includes(o.layout) ? o.layout : 'single';
     const idx1 = parseQuotaLimit(o.limit) ?? 0;
     // a layout uses only its own limits; the others stay saved for switching back
     const indices = layoutOpt === 'single'
       ? [idx1]
       : [idx1, parseQuotaLimit(o.limit2), layoutOpt === 'dual' ? null : parseQuotaLimit(o.limit3)].filter((v) => v != null);
-    const st = Q_STYLE[String(prov).split('@')[0]] || { color: '#94a3b8', logo: '●' };
+    const st = Q_STYLE[baseProviderId(prov)] || { color: '#94a3b8', logo: '●' };
     const paint = () => {
       const white = document.body.dataset.theme === 'white';
       const base = white ? st.light || 'var(--muted)' : st.color;
@@ -2657,8 +2809,8 @@ W.quotaring = {
     const showRemaining = o.showRemaining === true;
     const displayPct = (l) => showRemaining ? Math.max(0, Math.min(100, 100 - l.percent)) : l.percent;
     const displayElapsed = (pace) => pace?.elapsed != null ? (showRemaining ? 1 - pace.elapsed : pace.elapsed) : undefined;
-    const resetTextOf = (p, l) => fmtReset(l.resetsAt, p.id === 'copilot' && p.source === 'local') || quotaText(l.resetDescription) || '';
-    const emptyMsg = (p) => tp(prov === 'copilot' && p?.error ? p.error : D.quotas ? 'No data' : 'Waiting…');
+    const resetTextOf = (p, l) => fmtReset(l.resetsAt, baseProviderId(p?.id || prov) === 'copilot' && p.source === 'local') || quotaText(l.resetDescription) || '';
+    const emptyMsg = (p) => tp(baseProviderId(p?.id || prov) === 'copilot' && p?.error ? p.error : D.quotas ? 'No data' : 'Waiting…');
 
     const renderSingle = (p, l) => {
       box.classList.remove('qr-bars-mode', 'qr-dual-mode');
@@ -2773,7 +2925,8 @@ W.quotaring = {
       })]);
 
     const render = () => {
-      const p = quotaProviders().find((x) => x.id === prov);
+      const providers = quotaProviders();
+      const p = providers.find((x) => x.id === prov) ?? providers.find((x) => baseProviderId(x.id) === prov);
       const limits = indices.map((i) => p?.limits?.[i]).filter(Boolean).slice(0, 3);
       resolvedCount = limits.length || indices.length;
       const mode = resolveMode(limits.length);
@@ -2810,7 +2963,7 @@ W.volume = {
   needs: ['state'],
   create(box) {
     const fill = h('i'), bar = h('div', 'vb', fill), pct = h('div', 'vb-v', '--');
-    const mute = labelled(h('button', 'pb', icon('volume-x')), t('w.a.mute')), down = h('button', 'pb', '−'), up = h('button', 'pb', '+');
+    const mute = labelled(h('button', 'pb', icon('volume-x')), t('w.a.mute')), down = labelled(h('button', 'pb', '−'), tp('Volume') + ' −'), up = labelled(h('button', 'pb', '+'), tp('Volume') + ' +');
     box.append(h('div', 'w-title', en('Volume')), h('div', 'vb-row', bar, pct), h('div', 'pomo-btns', mute, down, up));
     let dragging = false, timer = 0, dragEndTimer = 0, level = 0;
     const vertical = () => box.clientHeight > box.clientWidth * 1.15;
@@ -2837,7 +2990,7 @@ W.volume = {
     const cancelDrag = () => { clearTimeout(dragEndTimer); dragEndTimer = 0; clearTimeout(timer); dragging = false; };
     bar.addEventListener('pointercancel', cancelDrag);
     bar.addEventListener('lostpointercapture', () => { if (dragging && !dragEndTimer) dragging = false; });
-    const op = (q) => async () => { haptic(); try { const a = await api('/volume?' + q, 'POST'); paint(a.volume, a.muted); } catch (_) {} };
+    const op = (q) => async () => { haptic(); try { const a = await api('/volume?' + q, 'POST'); if (a && typeof a === 'object') paint(a.volume, a.muted); } catch (_) {} };
     mute.addEventListener('click', op('op=mute'));
     down.addEventListener('click', op('op=down'));
     up.addEventListener('click', op('op=up'));
@@ -2852,7 +3005,7 @@ W.volume = {
 };
 
 // The agent's automation rules: which hold right now, and a button to pause them all for an hour.
-const RULE_WHEN = { 'session-waiting': '✳️', 'session-busy': '⚙️', 'media-playing': '🎵', 'process-running': '🪟', 'mic-in-use': '🎙️', 'camera-in-use': '📷',
+const RULE_WHEN = { 'session-waiting': '✳️', 'session-busy': '⚙️', 'media-playing': '🎵', 'media-title': '🎵', 'process-running': '🪟', 'title-in-front': '🪟', 'url-in-front': '🌐', 'mic-in-use': '🎙️', 'camera-in-use': '📷',
   'obs-live': '🔴', 'calendar-event': '📆', 'calendar-soon': '⏰', 'cpu-above': '🔥', 'cpu-temp-above': '🌡️', 'phone-battery-temp-above': '🌡️', 'phone-battery-below': '🪫', 'phone-battery-above': '🔋', idle: '🌙', time: '🕙', push: '📡', 'quota-above': '🎯', 'quota-below': '🪫', 'quota-error': '⚠️', 'quota-stale': '⏳', 'review-requested': '👀',
   'ci-failed': '❌', 'battery-low': '🔋', 'ping-high': '📶', always: '📅' };
 W.rules = {
@@ -2866,7 +3019,7 @@ W.rules = {
       update() {
         const rules = (cfg.rules || []).filter((r) => r.enabled !== false);
         const active = D.state?.rules || [];
-        const paused = rulesPaused && rulesPaused > Date.now();
+        const paused = rulesPaused && rulesPaused > clockNow();
         const k = JSON.stringify([rules, active, paused]);
         if (k === key) return;
         key = k;
@@ -2875,7 +3028,7 @@ W.rules = {
         box.classList.toggle('paused', !!paused);
         if (!rules.length) { list.replaceChildren(h('div', 'empty', tp('Add rules in Settings › Rules'))); return; }
         const sorted = [...rules].sort((a, b) => active.includes(b.id) - active.includes(a.id));
-        list.replaceChildren(...(paused ? [h('div', 'ru-note', tpv('Paused until {time}', { time: fmtHM(new Date(rulesPaused)) }))] : []),
+        list.replaceChildren(...(paused ? [h('div', 'ru-note', tpv('Paused until {time}', { time: fmtHM(wallTime(rulesPaused)) }))] : []),
           ...sorted.map((r) => h('div', 'ru-row' + (active.includes(r.id) && !paused ? ' on' : ''),
             h('span', 'ru-ico', emo(RULE_WHEN[r.when] || '⚡')), h('span', 'ru-name', r.name || r.when), h('i', 'ru-dot'))));
       },
@@ -2929,8 +3082,8 @@ W.nextup = {
     const hm = (ms) => fmtHM(new Date(ms));
     return {
       update() {
-        const cal = D.calendar, now = Date.now();
-        const evs = (cal?.events || []).filter((e) => !e.allDay && e.end > now && (!only.length || only.includes(e.calendar.toLowerCase()))).sort((a, b) => a.start - b.start);
+        const cal = D.calendar, now = wallNow().getTime();
+        const evs = wallEvents(cal).filter((e) => !e.allDay && e.end > now && (!only.length || only.includes(e.calendar.toLowerCase()))).sort((a, b) => a.start - b.start);
         const cur = evs.find((e) => e.start <= now), next = evs.find((e) => e.start > now);
         const ev = cur || next;
         hideWhenEmpty(!ev && !!(cal?.updated || evs.length));
@@ -2946,7 +3099,7 @@ W.nextup = {
         }
         const left = Math.round(((cur ? ev.end : ev.start) - now) / 60000);
         const dur = left < 60 ? t('time.min', { m: Math.max(1, left) }) : fmtDur((cur ? ev.end : ev.start) - now);
-        const sameDay = new Date(ev.start).toDateString() === new Date().toDateString();
+        const sameDay = new Date(ev.start).toDateString() === new Date(now).toDateString();
         when.textContent = cur ? t('w.nowLeft', { dur }) : sameDay || left < 12 * 60 ? t('time.inDur', { dur }) : new Date(ev.start).toLocaleDateString(LOCALE, { weekday: 'long' });
         title.textContent = ev.title;
         meta.textContent = [`${hm(ev.start)}–${hm(ev.end)}`, ev.location,
@@ -2963,6 +3116,67 @@ W.nextup = {
 const GPU_VENDOR = { nvidia: 'NVIDIA', amd: 'AMD', intel: 'Intel', apple: 'Apple', qualcomm: 'Qualcomm' };
 const GPU_SOURCE = { 'nvidia-smi': 'nvidia-smi', lhm: 'LibreHardwareMonitor', windows: 'Windows', sysfs: 'sysfs', ioreg: 'ioreg' };
 
+/** One bar of the CPU and GPU details: its name, its value as text and how full it is. */
+const hwMeter = (title, txt, pct, c) => {
+  const e = h('div', 'meter', h('div', 'm-row', h('span', null, title), h('span', null, txt)), h('div', 'track', h('i')));
+  e.querySelector('i').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+  if (c) e.style.setProperty('--c', c);
+  return e;
+};
+const hwHeat = (t, max) => (t >= max - 5 ? '#ef4444' : t >= max - 15 ? '#f59e0b' : '#f97316');
+
+// The processor in detail (#1013). What the computer doesn't report is left out, never shown as 0: Windows gives the
+// clock and the voltage only through LibreHardwareMonitor, macOS gives neither.
+W.cpu = {
+  needs: ['state'],
+  create(box) {
+    box.style.setProperty('--c', cssVar('--cpu'));
+    const name = h('span', 's-name');
+    const big = h('div', 'gd-big'), cores = h('div', 'cd-cores'), rows = h('div', 'meters gd-rows'), chips = h('div', 'chips gd-chips');
+    box.append(h('div', 's-head', h('span', 's-label', 'CPU'), name), big, cores, rows, chips);
+    cores.setAttribute('aria-hidden', 'true'); // a double tap opens the same readings as a table
+    bindCpuDetails(box);
+    return {
+      theme() { box.style.setProperty('--c', cssVar('--cpu')); },
+      update() {
+        const pc = D.state?.pc;
+        const loads = (pc?.cpuCores || []).filter((c) => c.load != null);
+        cores.hidden = !loads.length;
+        box.classList.toggle('cd-bars', loads.length > 0);
+        if (!pc) {
+          name.textContent = '';
+          big.replaceChildren(h('div', 'empty', tp('Waiting…')));
+          rows.replaceChildren();
+          chips.replaceChildren();
+          return;
+        }
+        name.textContent = cpuModel(pc.cpuName);
+        name.title = pc.cpuName || '';
+        const facts = [pc.cpuTemp != null ? degText(pc.cpuTemp) : null, pc.cpuPower != null ? `${Math.round(pc.cpuPower)} ${tp('W')}` : null].filter(Boolean);
+        big.replaceChildren(h('b', null, pc.cpu != null ? String(Math.round(pc.cpu)) : '—'),
+          h('small', 'gd-full', tp('% load')), h('small', 'gd-compact', '%'), h('span', 'cd-facts', facts.join(' · ')));
+        cores.classList.toggle('dense', loads.length > 48); // a 64-thread workstation in a narrow card: no gaps
+        while (cores.children.length > loads.length) cores.lastChild.remove();
+        loads.forEach((core, i) => {
+          const bar = cores.children[i] || cores.appendChild(h('i', null, h('b')));
+          bar.firstChild.style.height = Math.max(3, Math.min(100, core.load)) + '%';
+        });
+        const list = [];
+        if (pc.cpuCoreMaxLoad != null) list.push(hwMeter(tp('Highest core load'), `${Math.round(pc.cpuCoreMaxLoad)}%`, pc.cpuCoreMaxLoad));
+        if (pc.cpuTemp != null) list.push(hwMeter(tp('Temperature'), degText(pc.cpuTemp), pc.cpuTemp, hwHeat(pc.cpuTemp, 100)));
+        rows.replaceChildren(...list);
+        // the fastest core: the others rest at a low clock whenever they have nothing to do
+        const clock = Math.max(0, ...(pc.cpuCores || []).map((c) => c.clockMhz || 0));
+        chips.replaceChildren(...[
+          clock ? `${(clock / 1000).toFixed(2)} GHz` : null,
+          pc.cpuCoreVoltage != null ? `${pc.cpuCoreVoltage.toFixed(3)} V` : null,
+          pc.cpuCoresPower != null ? `${tp('CPU cores power')} ${pc.cpuCoresPower.toFixed(1)} ${tp('W')}` : null,
+        ].filter(Boolean).map((x) => h('span', 'chip', x)));
+      },
+    };
+  },
+};
+
 W.gpu = {
   needs: ['state'],
   create(box, { o }) {
@@ -2971,13 +3185,7 @@ W.gpu = {
     const label = h('span', 's-label', 'GPU'), name = h('span', 's-name');
     const big = h('div', 'gd-big'), rows = h('div', 'meters gd-rows'), chips = h('div', 'chips gd-chips');
     box.append(h('div', 's-head', label, name), big, rows, chips);
-    const meter = (title, txt, pct, c) => {
-      const e = h('div', 'meter', h('div', 'm-row', h('span', null, title), h('span', null, txt)), h('div', 'track', h('i')));
-      e.querySelector('i').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
-      if (c) e.style.setProperty('--c', c);
-      return e;
-    };
-    const heat = (t, max) => (t >= max - 5 ? '#ef4444' : t >= max - 15 ? '#f59e0b' : '#f97316');
+    const meter = hwMeter, heat = hwHeat;
     return {
       theme() { box.style.setProperty('--c', cssVar('--gpu')); },
       update() {

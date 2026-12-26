@@ -35,6 +35,9 @@ internal static class SettingsSave
         // Keep the configured ones if that redacted (or older) client sends them back as missing/null.
         if (SettingsSecrets.Keep(proposed, current, body))
             body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
+        // a calendar, feed or website row left without an address that none could be kept for: said, not saved empty
+        if (SettingsSecrets.MissingAddress(proposed, current, rawBody) is { } addressError)
+            return new(body, proposed, addressError);
         // the trusted USB phones change only through Trust (UsbTrustApi): a save from a page that loaded them earlier, or from a
         // script that leaves them out, keeps them as they are
         if (UsbTrustApi.KeepTrusted(proposed, current))
@@ -51,6 +54,8 @@ internal static class SettingsSave
             return new(body, proposed, siteError);
         if (JellyfinConfig.Invalid(proposed?.Jellyfin, current.Jellyfin) is { } jellyfinError)
             return new(body, proposed, jellyfinError);
+        if (KodiConfig.Invalid(proposed?.Kodi, current.Kodi) is { } kodiError)
+            return new(body, proposed, kodiError);
         if (proposed?.MediaArtworkOrigin is { } artOrigin && !string.IsNullOrWhiteSpace(artOrigin)
             && ConfigStore.NormalizeMediaArtworkOrigin(artOrigin) is null)
             return new(body, proposed, "Enter an HTTP(S) artwork server origin with only a scheme, host and optional port.");
@@ -88,7 +93,7 @@ internal static class SettingsSave
     /// one the lookup was asked for, so its profile URL is the same here.</param>
     /// <param name="beforeWrite">Runs between the read and the write; tests change the settings there.</param>
     internal static (string? Error, long Version, AgentConfig? Proposed) Commit(ConfigStore cfg, string rawBody,
-        long? expected, string? steamId = null, Action? beforeWrite = null)
+        long? expected, string? steamId = null, Action? beforeWrite = null, bool settingsPage = false)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -99,7 +104,7 @@ internal static class SettingsSave
             var prepared = Prepare(rawBody, current, steamId);
             if (prepared.Error is { } error) return (error, 0, null);
             beforeWrite?.Invoke();
-            var err = cfg.Save(prepared.Body, expected ?? liveVersion, out var savedVersion);
+            var err = cfg.Save(prepared.Body, expected ?? liveVersion, out var savedVersion, replaceUnreadable: settingsPage);
             if (err == ConfigStore.Conflict && expected is null && attempt < Attempts) continue;
             return (err, savedVersion, prepared.Proposed);
         }

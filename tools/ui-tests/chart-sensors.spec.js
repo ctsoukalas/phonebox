@@ -23,21 +23,24 @@ test('every chart area is painted before the first metric line', async ({ page }
 
 test('Pages shows Windows sensor setup and the state reported by the agent', async ({ page }) => {
   await page.goto('/settings/');
-  const report = (os, lhm, source = null) => page.evaluate(async ({ os, lhm, source }) => {
+  // the page asks for the same report by itself: the first answer is waited for, and every later one is the test's
+  await expect(page.locator('#ver')).toHaveText(/^v\d/);
+  await page.evaluate(() => {
     const read = window.fetch;
-    window.fetch = (input, ...rest) => input === '/api/info'
-      ? Promise.resolve(Response.json({ os, sensors: { lhm, source }, devices: [], version: 'test' }))
-      : read(input, ...rest);
-    try { await loadInfo(); }
-    finally { window.fetch = read; }
-  }, { os, lhm, source });
+    window.fetch = (input, ...rest) => input === '/api/info' && window.__report
+      ? Promise.resolve(Response.json(window.__report)) : read(input, ...rest);
+  });
+  const report = (os, lhm, source = null) => page.evaluate(async (r) => {
+    window.__report = r;
+    await loadInfo();
+  }, { os, sensors: { lhm, source }, devices: [], version: 'test' });
   await report('windows', 'unavailable');
   const help = page.locator('#lhmHelp');
   await expect(help).toBeVisible();
   await expect(help).toContainText('Options › Remote Web Server › Run on port 8085');
   await expect(help.getByRole('link', { name: 'LibreHardwareMonitor' })).toHaveAttribute('href',
     'https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases');
-  const status = help.getByRole('status');
+  const status = help.locator('#lhmStatus');
   await expect(status).toHaveText('Sensor source unavailable');
   await report('windows', 'connected', 'lhm');
   await expect(status).toHaveText('Sensor source connected');
